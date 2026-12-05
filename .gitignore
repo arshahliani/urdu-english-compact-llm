@@ -221,3 +221,32 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ============================================================================
+# Project-specific (urdu-english-compact-llm)
+# ============================================================================
+# Datasets, corpora and model checkpoints never go into git: they are rebuilt
+# by the scripts and hosted on Kaggle Datasets / the Hugging Face Hub.
+/data/*
+!/data/README.md
+/outputs/
+/wandb/
+/runs/
+*.safetensors
+*.bin
+*.pt
+*.gguf
+*.arrow
+*.parquet
+*.jsonl.gz
+*.txt.xz
+# Small curated files that ARE versioned live in eval_prompts/ and report/.
+# Secrets
+.env.*
+*.token
+kaggle.json
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

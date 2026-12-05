@@ -1,0 +1,16 @@
+# Research question 1 - data-mix ablation (controlled experiment).
+# Urdu share 70 %, English replay 30 %.
+# All cpt_abl_u* runs share EVERY setting (token budget, LR, LoRA, seed, eval sets);
+# only the Urdu/English ratio changes. Compare: Urdu val PPL vs English val PPL.
+_base_: cpt_u70.yaml
+
+run_name: cpt_abl_u70
+
+data:
+  mix: u70
+  urdu_ratio: 0.7
+
+train:
+  token_budget: 20000000   # shorter, identical budget for every ablation run
+  eval_steps: 50
+  save_steps: 100

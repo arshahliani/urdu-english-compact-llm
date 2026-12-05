@@ -1,0 +1,9 @@
+# Research question 2 - direct SFT of the ORIGINAL base model (no CPT).
+# Identical to sft_from_cpt.yaml (data, steps, LR, LoRA, seed) except the
+# starting weights, so any difference is caused by CPT.
+_base_: sft_from_cpt.yaml
+
+run_name: sft_from_base
+
+init:
+  model_path: ${model.base_id}

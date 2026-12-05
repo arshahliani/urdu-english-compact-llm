@@ -1,2 +1,125 @@
 # urdu-english-compact-llm
-Bilingual Urdu–English instruction-following assistant built on Qwen2.5-0.5B using continual pre-training, supervised fine-tuning (LoRA/QLoRA) and evaluation.
+
+A bilingual **Urdu–English instruction-following assistant** built by adapting the compact base model
+[`Qwen/Qwen2.5-0.5B`](https://huggingface.co/Qwen/Qwen2.5-0.5B) with a two-stage post-pretraining pipeline:
+
+1. **Continual Pre-Training (CPT)** on a cleaned Urdu corpus (built with our Assignment 1 collectors) mixed with a
+   20–30 % **English replay buffer** to limit catastrophic forgetting.
+2. **Supervised Fine-Tuning (SFT)** on bilingual instruction data in the **ChatML** format, so the model follows
+   instructions and answers in the language it is asked in.
+
+The result is compared with the untouched base model and the official
+[`Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using perplexity, LLM-as-a-judge
+scoring and a response-language consistency metric.
+
+> **Status:** Part 0 (repository scaffold) is complete. Later stages are added one part at a time — see
+> [Progress](#progress).
+
+---
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    A[Urdu sources<br/>Wikipedia · news · CC-100 · UFAL] --> B[Clean · normalise ·<br/>dedup · language filter]
+    E[English replay<br/>FineWeb-Edu / Wikipedia] --> M
+    B --> M[Token-level mixes<br/>u50 · u70 · u90 · u100]
+    M --> C[CPT<br/>Qwen2.5-0.5B + LoRA]
+    C --> S1[SFT from CPT<br/>final model]
+    Q[Qwen2.5-0.5B base] --> S2[SFT from base<br/>Q2 baseline]
+    I[Bilingual instruction data<br/>ChatML] --> S1 & S2
+    S1 & S2 & C & Q & QI[Qwen2.5-0.5B-Instruct] --> V[Evaluation<br/>PPL · LLM-judge · language consistency]
+```
+
+## Research questions and experiment design
+
+Every run is a single YAML file in [`configs/`](configs). The ablations are **controlled experiments**: the
+unit tests in [`tests/test_config.py`](tests/test_config.py) check that paired runs differ *only* in the
+variable under study.
+
+| Question | Runs | Only difference | Measured by |
+|---|---|---|---|
+| **Q1.** Does a larger Urdu share improve Urdu fluency at the expense of English? | `cpt_abl_u50`, `cpt_abl_u70`, `cpt_abl_u90`, `cpt_abl_u100` | Urdu : English token ratio (50/50 → 100/0) at a fixed 20 M-token budget | Urdu and English held-out perplexity |
+| **Q2.** Does CPT → SFT beat direct SFT of the base model? | `sft_from_cpt` vs `sft_from_base` | Starting weights (CPT checkpoint vs original base) | LLM-as-a-judge, language consistency, Urdu PPL |
+
+The **final model** is `cpt_u70` (70 % Urdu / 30 % English replay, full token budget) followed by `sft_from_cpt`.
+
+### Baseline observation (from `scripts/smoke_test.py`)
+
+The Qwen2.5 tokenizer needs **3.04 tokens per Urdu word versus 1.12 per English word** (≈ 2.7×) on comparable
+sentences. Urdu is under-represented in the base model, and that is the gap CPT targets.
+
+## Repository layout
+
+```
+configs/            one YAML per experiment (inherits base.yaml; CLI overrides key.sub=value)
+  base.yaml         model ids, sequence length, paths, hub settings
+  cpt/              cpt_u70 (main) + cpt_abl_u{50,70,90,100} (Q1)
+  sft/              sft_from_cpt (final) + sft_from_base (Q2)
+  eval/eval.yaml    models, perplexity sets, generation + judge settings
+src/urdu_llm/
+  config.py         config loader (inheritance, ${...} interpolation, env + CLI overrides)
+  utils.py          seeding, logging, secrets (env / Kaggle Secrets), run directories
+  lang.py           Urdu / English / mixed / Roman-Urdu script-based language ID
+  chat.py           ChatML template (with assistant-token masking) used everywhere
+  data/ cpt/ sft/ eval/ demo/    stage packages (filled in Parts 1–5)
+scripts/            command-line entry points (smoke_test.py, notebook generator, ...)
+notebooks/          kaggle_runner.ipynb - one launcher for all GPU stages
+eval_prompts/       curated bilingual evaluation prompts (versioned)
+report/             technical report sources + figures
+tests/              unit tests (pytest)
+data/, outputs/     generated data and checkpoints (git-ignored)
+```
+
+## Setup
+
+### Local (data preparation, tests, demo; CPU is enough)
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e . --no-deps
+pytest                              # unit tests
+python scripts/smoke_test.py        # downloads tokenizers, checks the template + configs
+```
+
+### Kaggle (training and evaluation on a free T4 / P100 GPU)
+
+1. Upload [`notebooks/kaggle_runner.ipynb`](notebooks/kaggle_runner.ipynb) to Kaggle, enable *GPU* and *Internet*.
+2. Add the secrets `HF_TOKEN`, `HF_USERNAME` (and `GEMINI_API_KEY` for evaluation) under *Add-ons → Secrets*.
+3. Set `STAGE` in the first code cell and run all cells.
+
+No credentials are ever stored in this repository: they are read from environment variables or Kaggle Secrets
+by `urdu_llm.utils.get_secret`.
+
+### Running a stage (from Part 1 onward)
+
+```bash
+python -m urdu_llm.<stage> --config configs/<group>/<run>.yaml [key.sub=value ...]
+```
+
+Each run writes `outputs/<run_name>/config.resolved.yaml` and `environment.json` (library versions, GPU), so
+every number in the report can be traced back to an exact configuration.
+
+## Progress
+
+| Part | Content | Status |
+|---|---|---|
+| 0 | Repository scaffold, configs, shared utilities, tests, Kaggle runner | ✅ done |
+| 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ⏳ next |
+| 2 | Continual pre-training (main run + Q1 ablations), loss curves | — |
+| 3 | Supervised fine-tuning (from CPT and from base) | — |
+| 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | — |
+| 5 | Hugging Face Hub weights, Gradio demo, technical report | — |
+
+## Acknowledgements
+
+* Urdu corpus collection and the Urdu normaliser build on our Assignment 1 work:
+  [Aqib87Ramzan/Urdu_BPE_Tokenizer](https://github.com/Aqib87Ramzan/Urdu_BPE_Tokenizer).
+* Base models: Qwen2.5 by the Qwen team (Apache-2.0).
+
+## License
+
+Code: [Apache-2.0](LICENSE). Datasets and model weights follow the licences of their sources (listed in the data
+card produced in Part 1).

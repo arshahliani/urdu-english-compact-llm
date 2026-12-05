@@ -1,0 +1,16 @@
+# Research question 1 - data-mix ablation (controlled experiment).
+# No English replay at all: shows how much English is forgotten without a replay buffer.
+# All cpt_abl_u* runs share EVERY setting (token budget, LR, LoRA, seed, eval sets);
+# only the Urdu/English ratio changes. Compare: Urdu val PPL vs English val PPL.
+_base_: cpt_u70.yaml
+
+run_name: cpt_abl_u100
+
+data:
+  mix: u100
+  urdu_ratio: 1.0
+
+train:
+  token_budget: 20000000   # shorter, identical budget for every ablation run
+  eval_steps: 50
+  save_steps: 100

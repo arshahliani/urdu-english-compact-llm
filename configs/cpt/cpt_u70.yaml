@@ -1,0 +1,35 @@
+# MAIN continual pre-training run: 70 % Urdu / 30 % English replay (by tokens).
+# Its merged checkpoint is the starting point of the final SFT model.
+_base_: ../base.yaml
+
+run_name: cpt_u70
+
+data:
+  mix: u70               # data/mixes/u70/{train,val}.jsonl, built in Stage 1
+  urdu_ratio: 0.70       # 30 % English replay - inside the 20-30 % the brief asks for
+  packing: true          # concatenate documents + EOS, cut into max_seq_len blocks
+
+train:
+  method: lora           # lora | qlora | full   (full FT of 0.5B fits a 16 GB T4)
+  token_budget: 60000000 # training tokens seen; final value fixed after the Kaggle throughput test
+  per_device_batch_size: 8
+  grad_accum: 8          # 8 x 8 x 1024 = 65,536 tokens per optimizer step
+  learning_rate: 2.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  gradient_checkpointing: true
+  eval_steps: 100        # validation loss on Urdu AND English val sets
+  save_steps: 200
+  save_total_limit: 3
+
+lora:
+  r: 64
+  alpha: 128
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  # Urdu needs better token representations: also train the (tied) embedding
+  # matrix, with a smaller learning rate than the LoRA weights.
+  train_embeddings: true
+  embedding_lr: 2.0e-5
