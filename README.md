@@ -12,7 +12,7 @@ The result is compared with the untouched base model and the official
 [`Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using perplexity, LLM-as-a-judge
 scoring and a response-language consistency metric.
 
-> **Status:** Part 0 (repository scaffold) is complete. Later stages are added one part at a time — see
+> **Status:** Parts 0–1 (scaffold, data curation) are complete. Later stages are added one part at a time — see
 > [Progress](#progress).
 
 ---
@@ -48,6 +48,39 @@ The **final model** is `cpt_u70` (70 % Urdu / 30 % English replay, full token bu
 
 The Qwen2.5 tokenizer needs **3.04 tokens per Urdu word versus 1.12 per English word** (≈ 2.7×) on comparable
 sentences. Urdu is under-represented in the base model, and that is the gap CPT targets.
+
+## Stage 1 — data curation
+
+All data is rebuilt from scratch by scripts driven by [`configs/data/data.yaml`](configs/data/data.yaml);
+sizes, licences and filter statistics are in the generated **[data card](report/DATA_CARD.md)**.
+`bash scripts/build_data.sh` runs every step below in order.
+
+**Result:** a cleaned Urdu corpus of 254 M tokens (200,859 documents from 4 sources), a 20 M-token English replay
+buffer, five CPT mixes (60 M main + 4 × 20 M ablations), held-out perplexity sets for both languages, and 40,476
+ChatML SFT conversations (58 % Urdu answers, 14 M tokens).
+
+| Step | Command | What it does |
+|---|---|---|
+| Collect (own) | `python -m urdu_llm.data.collect_web --name express_urdu --url-contains express.pk/story/ --sitemap ...` | Polite news crawl (A1 collector: robots.txt, 1 req/s, evidence CSV) |
+| Collect (published) | `python -m urdu_llm.data.collect_published --name cc100_ur --max-mb 300 --url ...` | Streams + decompresses only the first N MB of CC-100 / UFAL |
+| Collect (dump) | Urdu Wikipedia from the official Wikimedia dump (`wikimedia/wikipedia`, 2023-11-01) | Full articles instead of API intros |
+| Urdu corpus | `python -m urdu_llm.data.build_urdu_corpus` | markup strip → mojibake repair → A1 normaliser → Urdu line filter → exact dedup → boilerplate lines → quality filters → MinHash-LSH near-dedup → hash split (train / 0.5 % val / 1 % held-out) |
+| English replay | `python -m urdu_llm.data.build_english_replay` | FineWeb-Edu (70 %) + English Wikipedia (30 %), random parquet row-group sampling, English check, dedup |
+| CPT mixes | `python -m urdu_llm.data.build_mixes` | Token-level mixes `u70_main` (60 M) and nested ablation mixes `u50/u70/u90/u100` (20 M each), source-weighted |
+| SFT data | `python -m urdu_llm.data.build_sft` | Urdu-Instruct, Aya (Urdu), UrSum, SmolTalk → ChatML; language-consistency filter, length filter, dedup, 8-gram decontamination against the eval prompts |
+| Eval prompts | `python scripts/make_eval_prompts.py` | 60 original prompts: QA, summarisation, translation × Urdu/English, with references |
+| Report | `python -m urdu_llm.data.data_report` | Figures in `report/figures/data_*.png` and `report/DATA_CARD.md` |
+
+Design choices worth noting:
+
+* **Language consistency is enforced in the data.** Each SFT example's expected answer language is derived from the
+  instruction (quoted material ignored) or, for translation, from the requested target language, and examples whose
+  answer is in the wrong language are dropped. English labels inside Urdu answers (`Reasoning:` / `Answer:`) are
+  rewritten in Urdu.
+* **Nested ablation mixes.** All mixes take prefixes of the same seeded, shuffled per-source pools, so the Q1 runs
+  differ only in the Urdu/English proportion, not in which documents were sampled.
+* **No evaluation leakage.** Held-out perplexity sets are split off by document hash *after* deduplication, and SFT
+  examples sharing any 8-gram with an evaluation prompt are removed.
 
 ## Repository layout
 
@@ -107,8 +140,8 @@ every number in the report can be traced back to an exact configuration.
 | Part | Content | Status |
 |---|---|---|
 | 0 | Repository scaffold, configs, shared utilities, tests, Kaggle runner | ✅ done |
-| 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ⏳ next |
-| 2 | Continual pre-training (main run + Q1 ablations), loss curves | — |
+| 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ✅ done |
+| 2 | Continual pre-training (main run + Q1 ablations), loss curves | ⏳ next |
 | 3 | Supervised fine-tuning (from CPT and from base) | — |
 | 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | — |
 | 5 | Hugging Face Hub weights, Gradio demo, technical report | — |

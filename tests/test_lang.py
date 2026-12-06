@@ -36,3 +36,23 @@ def test_language_consistency():
     assert is_language_consistent("This is a good question.", EN)
     with pytest.raises(ValueError):
         is_language_consistent("x", "fr")
+
+
+from urdu_llm.lang import instruction_language, strip_quoted, translation_target  # noqa: E402
+
+
+def test_instruction_language_ignores_quoted_text():
+    assert instruction_language("Categorize the statement into 'tourism' or 'weather': 'اسپین کی سیر کرنے کا تجربہ'") == EN
+    assert instruction_language("اس انگریزی جملے کو اردو میں ترجمہ کریں: 'The night sky was filled with stars.'") == UR
+    assert "stars" not in strip_quoted("Translate: 'The night sky was filled with stars.'")
+
+
+@pytest.mark.parametrize("instruction, target", [
+    ("اس کا انگریزی میں ترجمہ کریں: 'ایک پرستا ہوا بادشاہ ہے۔'", EN),
+    ("اس انگریزی جملے کو اردو میں ترجمہ کریں: 'Effective communication is key.'", UR),
+    ("Translate this Urdu phrase into English: 'آؤ ہم مل کر یہ کام کریں'", EN),
+    ("Translate this sentence into Urdu: 'The night sky was filled with stars.'", UR),
+    ("Translate this: 'hello'", None),
+])
+def test_translation_target(instruction, target):
+    assert translation_target(instruction) == target

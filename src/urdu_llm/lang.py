@@ -113,6 +113,38 @@ def detect_language(text: str, dominant: float = 0.8, min_letters: int = 3) -> s
     return MIXED
 
 
+# Quoted spans: '...', "...", ‘...’, ’...‘ (Urdu order), “...”, ”...“, «...»
+_QUOTED_RE = re.compile(r"'[^'\n]{2,}'|\"[^\"\n]{2,}\"|[‘’][^‘’\n]{2,}[‘’]|[“”][^“”\n]{2,}[“”]|«[^»\n]{2,}»")
+
+
+def strip_quoted(text: str) -> str:
+    """Remove quoted material, e.g. the sentence a user asks to translate or classify."""
+    return _QUOTED_RE.sub(" ", text)
+
+
+def instruction_language(text: str) -> str:
+    """Language of an instruction itself, ignoring quoted material.
+
+    "Classify this sentence: 'یہ اچھا ہے'" is an ENGLISH instruction.
+    Falls back to the full text if nothing is left after removing quotes.
+    """
+    lang = detect_language(strip_quoted(text))
+    return lang if lang != UNKNOWN else detect_language(text)
+
+
+_TO_ENGLISH_RE = re.compile(r"انگریزی\s+(?:میں|زبان\s+میں)|\b(?:in|into|to)\s+english\b", re.I)
+_TO_URDU_RE = re.compile(r"اردو\s+(?:میں|زبان\s+میں)|\b(?:in|into|to)\s+urdu\b", re.I)
+
+
+def translation_target(instruction: str) -> str | None:
+    """Target language ('en' / 'ur') named in a translation request, or None."""
+    to_en = bool(_TO_ENGLISH_RE.search(strip_quoted(instruction)))
+    to_ur = bool(_TO_URDU_RE.search(strip_quoted(instruction)))
+    if to_en == to_ur:
+        return None
+    return EN if to_en else UR
+
+
 def is_language_consistent(response: str, expected: str) -> bool:
     """True when the response is written in the expected language ('ur' or 'en').
 

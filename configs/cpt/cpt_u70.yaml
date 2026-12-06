@@ -5,8 +5,12 @@ _base_: ../base.yaml
 run_name: cpt_u70
 
 data:
-  mix: u70               # data/mixes/u70/{train,val}.jsonl, built in Stage 1
+  mix: u70_main          # data/mixes/u70_main/train.jsonl (60 M tokens), built in Stage 1
   urdu_ratio: 0.70       # 30 % English replay - inside the 20-30 % the brief asks for
+  # Validation sets shared by EVERY CPT run, so loss curves are comparable:
+  val_files:
+    urdu: ${paths.data_dir}/urdu_clean/val.jsonl
+    english: ${paths.data_dir}/english/val.jsonl
   packing: true          # concatenate documents + EOS, cut into max_seq_len blocks
 
 train:
