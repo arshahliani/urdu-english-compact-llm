@@ -82,6 +82,24 @@ Design choices worth noting:
 * **No evaluation leakage.** Held-out perplexity sets are split off by document hash *after* deduplication, and SFT
   examples sharing any 8-gram with an evaluation prompt are removed.
 
+## Stage 2 — continual pre-training (CPT)
+
+| Step | Command | What it does |
+|---|---|---|
+| Data to GPU | `python -m urdu_llm.hub push-data` (local) / `pull-data` (Kaggle) | Syncs the processed Stage 1 files through a **private** Hub dataset |
+| Throughput test | Kaggle `STAGE = "cpt_throughput_test"` | ~20 steps: checks memory and measures tokens/s |
+| Main run | `torchrun --nproc_per_node 2 -m urdu_llm.cpt.train --config configs/cpt/cpt_u70.yaml` | 60 M tokens, 70 % Urdu / 30 % English replay → `outputs/cpt_u70/{adapter,merged}` |
+| Q1 ablations | `... --config configs/cpt/cpt_abl_u{50,70,90,100}.yaml` | Same 20 M-token budget and settings, only the Urdu share changes |
+| Figures | `python -m urdu_llm.cpt.plot_curves --ablation outputs/cpt_abl_u*` | Held-out perplexity vs Urdu share (`report/figures/cpt_ablation_ppl.png`) |
+
+Training setup: documents are packed (+ EOS) into 1,024-token blocks; LoRA r = 64 / α = 128 on all attention and
+MLP projections **plus** the tied embedding matrix (learning rate 2e-5 vs 2e-4 for LoRA), because the Urdu token
+representations are the weakest part of the base model; global batch 65,536 tokens, cosine schedule, 3 % warm-up,
+fp16 on T4 (bf16 on Ampere+), gradient checkpointing, DDP over both Kaggle T4s. Urdu **and** English validation loss
+are measured at step 0 (the untouched base model) and every 100 steps, so the curves show both the Urdu gain and any
+English forgetting. Each run ends with held-out perplexity in both languages (`outputs/<run>/metrics.json`) and a
+`loss_curves.png`; the main run is merged into a standalone checkpoint and uploaded to the Hub.
+
 ## Repository layout
 
 ```

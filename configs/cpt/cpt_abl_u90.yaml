@@ -14,3 +14,8 @@ train:
   token_budget: 20000000   # shorter, identical budget for every ablation run
   eval_steps: 50
   save_steps: 100
+
+# Ablation runs are compared by their val / held-out loss; only the adapter is kept.
+merge: false
+hub_push:
+  merged: false

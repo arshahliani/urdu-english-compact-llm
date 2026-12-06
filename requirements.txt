@@ -20,7 +20,7 @@ datasketch>=1.6          # MinHash-LSH near-duplicate removal
 zstandard>=0.22          # FineWeb / CC shards
 
 # --- Hugging Face stack (Stages 2-4) ---
-transformers>=4.46
+transformers>=4.56      # from_pretrained(dtype=...)
 datasets>=3.0
 accelerate>=1.0
 peft>=0.13

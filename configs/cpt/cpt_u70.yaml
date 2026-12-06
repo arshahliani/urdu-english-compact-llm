@@ -11,13 +11,20 @@ data:
   val_files:
     urdu: ${paths.data_dir}/urdu_clean/val.jsonl
     english: ${paths.data_dir}/english/val.jsonl
+  # Held-out sets (never trained on, never used for model selection): final
+  # perplexity of every CPT run, reported in the Q1 ablation table.
+  heldout_files:
+    urdu: ${paths.data_dir}/eval/urdu_heldout.jsonl
+    english: ${paths.data_dir}/eval/english_heldout.jsonl
+  val_max_tokens: 250000 # per language; keeps each evaluation pass short (~250 blocks)
   packing: true          # concatenate documents + EOS, cut into max_seq_len blocks
 
 train:
   method: lora           # lora | qlora | full   (full FT of 0.5B fits a 16 GB T4)
-  token_budget: 60000000 # training tokens seen; final value fixed after the Kaggle throughput test
-  per_device_batch_size: 8
-  grad_accum: 8          # 8 x 8 x 1024 = 65,536 tokens per optimizer step
+  token_budget: 60000000 # training tokens seen (one pass over the u70_main mix)
+  per_device_batch_size: 4   # 4 x 1024 tokens; the 152k-vocab logits dominate memory
+  tokens_per_step: 65536     # global batch; grad_accum = 65536 / (4 x 1024 x n_gpus)
+  per_device_eval_batch_size: 8
   learning_rate: 2.0e-4
   lr_scheduler: cosine
   warmup_ratio: 0.03
@@ -37,3 +44,10 @@ lora:
   # matrix, with a smaller learning rate than the LoRA weights.
   train_embeddings: true
   embedding_lr: 2.0e-5
+
+# After training: fold LoRA (+ trained embeddings) into the base weights.
+# The merged model is the starting point of Stage 3 (SFT) and is pushed to the Hub.
+merge: true
+hub_push:
+  adapter: true          # <user>/<repo_prefix>-cpt-adapters/<run_name>/
+  merged: true           # <user>/<repo_prefix>-cpt
