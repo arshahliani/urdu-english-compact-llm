@@ -22,9 +22,9 @@ data:
 train:
   method: lora           # lora | qlora | full   (full FT of 0.5B fits a 16 GB T4)
   token_budget: 60000000 # training tokens seen (one pass over the u70_main mix)
-  per_device_batch_size: 4   # 4 x 1024 tokens; the 152k-vocab logits dominate memory
-  tokens_per_step: 65536     # global batch; grad_accum = 65536 / (4 x 1024 x n_gpus)
-  per_device_eval_batch_size: 8
+  per_device_batch_size: 2   # 2 x 1024 tokens: the 152k-vocab logits dominate T4 memory
+  tokens_per_step: 65536     # global batch; grad_accum = 65536 / (2 x 1024 x n_gpus)
+  per_device_eval_batch_size: 2
   learning_rate: 2.0e-4
   lr_scheduler: cosine
   warmup_ratio: 0.03

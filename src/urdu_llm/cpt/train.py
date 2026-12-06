@@ -175,6 +175,8 @@ def main() -> None:
     args = ap.parse_args()
 
     cfg = load_config(args.config, args.overrides)
+    # less fragmentation with the large, varying logits tensors (must be set before CUDA init)
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     import torch
     from transformers import AutoTokenizer, TrainingArguments
 
@@ -228,6 +230,7 @@ def main() -> None:
         ddp_find_unused_parameters=False,
         dataloader_num_workers=2,
         remove_unused_columns=False,
+        prediction_loss_only=True,          # never keep [batch, 1024, 152k] logits during eval
         seed=seed,
         data_seed=seed,
         use_cpu=not torch.cuda.is_available(),
