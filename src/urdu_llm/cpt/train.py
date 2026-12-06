@@ -49,6 +49,9 @@ def is_main_process() -> bool:
 def build_model(cfg: dict, precision: str):
     import torch
     from peft import LoraConfig, get_peft_model
+    from ..utils import disable_incompatible_torchao
+
+    disable_incompatible_torchao()
     from transformers import AutoModelForCausalLM
 
     # Trainable weights must be fp32 for fp16 mixed precision (T4); with bf16

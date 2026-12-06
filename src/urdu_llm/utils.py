@@ -83,7 +83,38 @@ def resolve_precision(precision: str = "auto") -> str:
         return "fp32"
     if not torch.cuda.is_available():
         return "fp32"
-    return "bf16" if torch.cuda.is_bf16_supported() else "fp16"
+    # is_bf16_supported() is True on a T4 (sm_75) because bf16 is EMULATED there,
+    # which is several times slower: require native support (compute capability >= 8).
+    major, _ = torch.cuda.get_device_capability(0)
+    return "bf16" if major >= 8 and torch.cuda.is_bf16_supported() else "fp16"
+
+
+def disable_incompatible_torchao(min_version: str = "0.16.0") -> None:
+    """Let ``peft`` ignore an old, unused ``torchao`` (Kaggle images ship 0.10).
+
+    peft raises ImportError when it finds torchao older than it supports, even
+    though this project never uses torchao quantisation. Removing the package
+    is not possible inside a Kaggle notebook's preinstalled environment without
+    a restart, so we tell peft it is absent instead.
+    """
+    try:
+        from importlib.metadata import version
+
+        from packaging.version import Version
+
+        if Version(version("torchao")) >= Version(min_version):
+            return
+    except Exception:  # torchao not installed (or unparsable version) -> nothing to do
+        return
+    import peft.import_utils as iu
+
+    iu.is_torchao_available = lambda: False
+    try:
+        import peft.tuners.lora.torchao as lt
+
+        lt.is_torchao_available = lambda: False
+    except Exception:
+        pass
 
 
 def environment_info() -> dict[str, Any]:

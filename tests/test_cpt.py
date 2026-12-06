@@ -38,3 +38,34 @@ def test_cpt_configs_are_controlled_ablations():
     main = load_config(REPO_ROOT / "configs" / "cpt" / "cpt_u70.yaml")
     assert main["merge"] is True and main["data"]["urdu_ratio"] == 0.7
     assert main["train"]["tokens_per_step"] % (main["train"]["per_device_batch_size"] * main["model"]["max_seq_len"]) == 0
+
+
+def test_old_torchao_is_hidden_from_peft(monkeypatch):
+    """Kaggle ships torchao 0.10, which makes peft raise ImportError on get_peft_model."""
+    import importlib.metadata as md
+
+    pytest = __import__("pytest")
+    pytest.importorskip("peft")
+    import peft.import_utils as iu
+    import peft.tuners.lora.torchao as lt
+
+    from urdu_llm.utils import disable_incompatible_torchao
+
+    real_version = md.version
+    monkeypatch.setattr(md, "version", lambda name: "0.10.0" if name == "torchao" else real_version(name))
+    monkeypatch.setattr(iu, "is_torchao_available", lambda: (_ for _ in ()).throw(ImportError("old torchao")))
+    monkeypatch.setattr(lt, "is_torchao_available", iu.is_torchao_available)
+    disable_incompatible_torchao()
+    assert iu.is_torchao_available() is False and lt.is_torchao_available() is False
+
+
+def test_t4_uses_fp16_not_emulated_bf16(monkeypatch):
+    torch = __import__("pytest").importorskip("torch")
+    from urdu_llm.utils import resolve_precision
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda *a, **k: True)  # what a T4 reports
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda *a: (7, 5))
+    assert resolve_precision("auto") == "fp16"
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda *a: (8, 0))
+    assert resolve_precision("auto") == "bf16"

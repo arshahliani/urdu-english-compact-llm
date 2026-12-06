@@ -19,6 +19,9 @@ EMBED_FILE = "embed_tokens.safetensors"
 def merge_adapter(base_id: str, adapter_dir: str | Path, out_dir: str | Path, dtype: str = "bfloat16") -> Path:
     import torch
     from peft import PeftModel
+    from ..utils import disable_incompatible_torchao
+
+    disable_incompatible_torchao()
     from safetensors.torch import load_file
     from transformers import AutoModelForCausalLM, AutoTokenizer
 

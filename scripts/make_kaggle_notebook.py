@@ -54,6 +54,7 @@ print(subprocess.run(["git", "log", "-1", "--oneline"], capture_output=True, tex
 # Kaggle already provides torch + CUDA; install the rest on top (quietly).
 !pip install -q -r requirements.txt
 !pip install -q -e . --no-deps
+!pip uninstall -y -q torchao   # old preinstalled build breaks peft; not used here
 """),
     code("""
 # Secrets -> environment variables (values are never printed).
