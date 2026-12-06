@@ -275,10 +275,17 @@ def main() -> None:
         metrics[f"{name}_loss"] = m[f"{name}_loss"]
         metrics[f"{name}_ppl"] = math.exp(m[f"{name}_loss"])
 
+    # Only rank 0 saves / merges / uploads; the others leave the process group now
+    # (otherwise torchrun can wait on them long after the work is done).
+    if torch.distributed.is_available() and torch.distributed.is_initialized():
+        torch.distributed.barrier()
+        torch.distributed.destroy_process_group()
     if not trainer.is_world_process_zero():
         return
     adapter_dir = run_dir / "adapter"
-    trainer.save_model(str(adapter_dir))           # LoRA weights + adapter_config.json + tokenizer
+    # plain save_pretrained: no collective calls (the process group is already closed)
+    trainer.model.save_pretrained(str(adapter_dir))   # LoRA weights + adapter_config.json
+    tokenizer.save_pretrained(str(adapter_dir))
     save_embeddings(trainer.model, adapter_dir)
     history = trainer.state.log_history
     (run_dir / "log_history.json").write_text(json.dumps(history, indent=1), encoding="utf-8")
@@ -319,6 +326,16 @@ def main() -> None:
                       message=f"adapter {cfg['run_name']}")
     elif not push:
         log.info("Hub upload skipped (no HF_TOKEN or --no-push)")
+
+    # Intermediate checkpoints (LoRA + fp32 embeddings + optimizer state, ~2 GB each)
+    # are only needed to resume a crashed run. Deleting them after success keeps
+    # Kaggle from spending GPU-quota time saving gigabytes of notebook output.
+    if tr.get("cleanup_checkpoints", True):
+        import shutil
+
+        shutil.rmtree(run_dir / "checkpoints", ignore_errors=True)
+        log.info("removed intermediate checkpoints (final adapter kept in %s)", adapter_dir)
+    log.info("done: %s", run_dir)
 
 
 if __name__ == "__main__":

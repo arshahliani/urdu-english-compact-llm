@@ -100,6 +100,21 @@ are measured at step 0 (the untouched base model) and every 100 steps, so the cu
 English forgetting. Each run ends with held-out perplexity in both languages (`outputs/<run>/metrics.json`) and a
 `loss_curves.png`; the main run is merged into a standalone checkpoint and uploaded to the Hub.
 
+**Main run result** (`cpt_u70`, 60 M tokens, 916 steps, 6.1 h on 2 × T4 —
+[merged model](https://huggingface.co/arehmanshahliani/urdu-english-qwen2.5-0.5b-cpt),
+[adapter + logs](https://huggingface.co/arehmanshahliani/urdu-english-qwen2.5-0.5b-cpt-adapters/tree/main/cpt_u70)):
+
+| Perplexity (1,024-token blocks) | Base Qwen2.5-0.5B | After CPT |
+|---|---:|---:|
+| Urdu validation | 14.30 | **5.16** (−64 %) |
+| English validation | 15.07 | 14.98 |
+| Urdu held-out | — | 5.18 |
+| English held-out | — | 14.51 |
+
+![CPT loss curves](report/figures/cpt_u70_loss_curves.png)
+
+Urdu loss falls steadily while English loss stays flat: the 30 % English replay prevents forgetting.
+
 ## Repository layout
 
 ```
