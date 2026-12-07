@@ -152,6 +152,14 @@ On Kaggle: `STAGE = "sft_all"` runs both (stage table: `python scripts/run_stage
   answers Q2. Each run ends with greedy answers to 12 evaluation prompts (`samples.jsonl`) and their
   language-consistency rate as a quick sanity check; the full evaluation is Stage 4.
 
+* **Stop-token calibration (Stage 3b, `STAGE = "sft_calibrate"`).** Qwen2.5-0.5B base never saw the ChatML
+  control tokens: the embedding row of `<|im_end|>` is identical (cosine 1.000, same norm) to the rows of 5,012
+  never-trained tokens. With the tied embedding / output matrix frozen during LoRA SFT, `<|im_end|>` therefore
+  ties with thousands of junk tokens at the end of every answer, and generation does not stop. Stage 3b trains
+  **only the two rows** of `<|im_start|>` / `<|im_end|>` (1,792 parameters) for 200 steps with the same
+  assistant-only loss (`urdu_llm.sft.calibrate_stop`), measuring *stop accuracy* before and after. Both Q2 models
+  receive the identical calibration; every other weight is unchanged (verified).
+
 ## Repository layout
 
 ```

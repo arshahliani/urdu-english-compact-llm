@@ -20,6 +20,7 @@ except ImportError:
 
 CPT = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.cpt.train --config configs/cpt"
 SFT = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.sft.train --config configs/sft"
+CAL = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.sft.calibrate_stop --config"
 PULL = "python -m urdu_llm.hub pull-data && "
 
 STAGES = {
@@ -34,6 +35,8 @@ STAGES = {
     "sft_from_cpt": PULL + f"{SFT}/sft_from_cpt.yaml",                         # final model
     "sft_from_base": PULL + f"{SFT}/sft_from_base.yaml",                       # Q2 baseline
     "sft_all": PULL + f"{SFT}/sft_from_cpt.yaml && {SFT}/sft_from_base.yaml",
+    # ---- Stage 3b: stop-token calibration (train only the <|im_start|>/<|im_end|> rows)
+    "sft_calibrate": PULL + " && ".join(f"{CAL} configs/sft/sft_from_{r}.yaml" for r in ("cpt", "base")),
 }
 
 
