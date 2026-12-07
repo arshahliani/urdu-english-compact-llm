@@ -19,10 +19,13 @@ from ..utils import get_logger, read_jsonl
 log = get_logger("urdu_llm.eval.report")
 OUT = REPO_ROOT / "report" / "results"
 FIG = REPO_ROOT / "report" / "figures"
-LABEL = {"qwen_base": "Qwen2.5-0.5B (base)", "qwen_instruct": "Qwen2.5-0.5B-Instruct", "cpt_u70": "CPT (ours)",
+LABEL = {"qwen_base": "Qwen2.5-0.5B (base)", "qwen_instruct": "Instruct, our prompt",
+         "qwen_instruct_native": "Instruct, own prompt", "cpt_u70": "CPT (ours)",
          "sft_from_base": "base → SFT (Q2)", "sft_from_cpt": "CPT → SFT (final)"}
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]   # fixed order = fixed model identity
-MODEL_ORDER = ["qwen_base", "qwen_instruct", "sft_from_base", "sft_from_cpt"]
+# fixed colour per model (identity, never rank)
+COLOR = {"qwen_base": "#257de0", "qwen_instruct": "#f47230", "qwen_instruct_native": "#8b6fd6",
+         "sft_from_base": "#00b894", "sft_from_cpt": "#f2a600", "cpt_u70": "#ee7fac"}
+MODEL_ORDER = ["qwen_base", "qwen_instruct", "qwen_instruct_native", "sft_from_base", "sft_from_cpt"]
 
 
 def chrf(hyp: str, ref: str) -> float:
@@ -63,6 +66,9 @@ def aggregate(cfg: dict) -> dict:
     jpath = res / "judge.jsonl"
     if jpath.exists():
         judged = list(read_jsonl(jpath))
+        if judged:   # keep only rows judged with the latest model set (a re-judge with more models appends)
+            latest = sorted(judged[-1]["scores"])
+            judged = [r for r in judged if sorted(r["scores"]) == latest]
         out["judge_model"] = judged[0]["judge"] if judged else None
         per_item: dict = defaultdict(lambda: defaultdict(list))          # (id) -> model -> [overall per order]
         cells: dict = defaultdict(lambda: defaultdict(list))             # model -> key -> scores
@@ -114,7 +120,7 @@ def figures(summary: dict) -> list[Path]:
         for i, m in enumerate(models):
             xs = [g + (i - (len(models) - 1) / 2) * width for g in range(len(groups))]
             ys = [judge[m].get(k, float("nan")) for k, _ in groups]
-            ax.bar(xs, ys, width=width - 0.03, color=PALETTE[MODEL_ORDER.index(m)], label=LABEL[m], zorder=3)
+            ax.bar(xs, ys, width=width - 0.03, color=COLOR[m], label=LABEL[m], zorder=3)
             for x, y in zip(xs, ys):
                 if not math.isnan(y):
                     ax.annotate(f"{y:.1f}", (x, y), xytext=(0, 2), textcoords="offset points", ha="center",
@@ -138,8 +144,7 @@ def figures(summary: dict) -> list[Path]:
         fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
         for ax, lang in zip(axes, ("urdu", "english")):
             ys = [ppl[m].get(lang, float("nan")) for m in pm]
-            colors = [PALETTE[["qwen_base", "qwen_instruct", "sft_from_base", "sft_from_cpt", "cpt_u70"].index(m)]
-                      for m in pm]
+            colors = [COLOR[m] for m in pm]
             ax.barh(range(len(pm)), ys, color=colors, height=0.6, zorder=3)
             for k, y in enumerate(ys):
                 ax.annotate(f"{y:.2f}", (y, k), xytext=(3, 0), textcoords="offset points", va="center",

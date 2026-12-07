@@ -11,6 +11,10 @@ run_name: eval
 models:
   qwen_base:      {path: "${model.base_id}",     generate: true}
   qwen_instruct:  {path: "${model.instruct_id}", generate: true}
+  # Same model with ITS OWN chat template and default system prompt ("You are Qwen ..."): our bilingual
+  # system prompt mentions Urdu, which tips the 0.5B Instruct model into (broken) Urdu even for English
+  # questions - so it is evaluated both ways for a fair comparison.
+  qwen_instruct_native: {path: "${model.instruct_id}", generate: true, native_template: true, ppl: false}
   cpt_u70:        {hub_suffix: cpt,              generate: false}   # pre-trained only: perplexity
   sft_from_base:  {hub_suffix: sft-from-base,    generate: true}    # Q2 baseline
   sft_from_cpt:   {hub_suffix: sft,              generate: true}    # FINAL MODEL

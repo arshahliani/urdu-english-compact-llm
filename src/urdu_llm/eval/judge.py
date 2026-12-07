@@ -115,7 +115,9 @@ def main() -> None:
     client = genai.Client(api_key=get_secret(jc["api_key_env"]))
     judge_model = pick_model(client, jc["model"])
     out_path = res_dir / "judge.jsonl"
-    done = {(r["id"], r["order"]) for r in read_jsonl(out_path)} if out_path.exists() else set()
+    # resume only rows judged with exactly this set of models (adding a model re-judges everything)
+    done = {(r["id"], r["order"]) for r in read_jsonl(out_path)
+            if sorted(r["scores"]) == sorted(models)} if out_path.exists() else set()
     interval = 60.0 / jc.get("requests_per_minute", 8)
     seed = cfg["project"]["seed"]
     log.info("judge=%s | models=%s | %d prompts x %d orders (%d already done)", judge_model, models, len(items),

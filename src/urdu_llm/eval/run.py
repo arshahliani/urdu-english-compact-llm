@@ -39,12 +39,13 @@ def resolve_model(cfg: dict, spec: dict) -> str:
     return spec["path"]
 
 
-def load_model(path: str, device: str):
+def load_model(path: str, device: str, native_template: bool = False):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(path)
-    apply_template_to_tokenizer(tok)
+    if not native_template:   # our ChatML template + bilingual system prompt (default for every model)
+        apply_template_to_tokenizer(tok)
     tok.pad_token = "<|endoftext|>"
     # fp32 weights + fp16 autocast on T4 (as in training); bf16 where supported natively
     native_bf16 = device.startswith("cuda") and torch.cuda.get_device_capability(device)[0] >= 8
@@ -156,8 +157,8 @@ def main() -> None:
         spec = cfg["models"][name]
         path = resolve_model(cfg, spec)
         log.info("[%s] loading %s on %s", name, path, device)
-        model, tok = load_model(path, device)
-        if not args.skip_ppl:
+        model, tok = load_model(path, device, spec.get("native_template", False))
+        if not args.skip_ppl and spec.get("ppl", True):
             res = {"model": name, "path": path}
             for lang, ds in pc["datasets"].items():
                 t0 = time.time()
