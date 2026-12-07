@@ -37,8 +37,8 @@ One notebook for every GPU stage of the pipeline (CPT, SFT, evaluation).
 """),
     code("""
 # ---- choose what to run ----------------------------------------------------
-BRANCH = "part2-cpt"   # git branch of the repository to run
-STAGE = "cpt_u70"      # see the STAGES table below
+BRANCH = "part3-sft"   # git branch of the repository to run
+STAGE = "sft_all"      # a stage name from scripts/run_stage.py
 """),
     code(f"""
 import os, subprocess, sys
@@ -68,26 +68,10 @@ for _name in ("HF_TOKEN", "HF_USERNAME", "GEMINI_API_KEY"):
         print(f"{_name}: not attached (only needed by some stages)")
 """),
     code("""
-# Every stage is a plain script with a config file, so it runs identically
-# outside Kaggle. New stages are added here as the project progresses.
-import torch
-GPUS = max(1, torch.cuda.device_count())      # use every GPU (T4 x2 -> DDP)
-CPT = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.cpt.train --config configs/cpt"
-PULL = "python -m urdu_llm.hub pull-data && "
-STAGES = {
-    "smoke_test": "python scripts/smoke_test.py",
-    # ---- Stage 2: continual pre-training ------------------------------------
-    # ~20 optimizer steps only: checks memory + measures tokens/s before the long runs
-    "cpt_throughput_test": PULL + f"{CPT}/cpt_u70.yaml --no-push run_name=cpt_throughput "
-                           "train.token_budget=1310720 train.eval_steps=10 merge=false",
-    "cpt_u70": PULL + f"{CPT}/cpt_u70.yaml",                       # main run (60 M tokens)
-    "cpt_ablations": PULL + " && ".join(f"{CPT}/cpt_abl_u{u}.yaml" for u in (50, 70, 90, 100)),
-    **{f"cpt_abl_u{u}": PULL + f"{CPT}/cpt_abl_u{u}.yaml" for u in (50, 70, 90, 100)},
-}
-cmd = STAGES[STAGE]
-print("running:", cmd)
+# The stage table lives in the repository (scripts/run_stage.py), so new stages
+# only need a git push. `python scripts/run_stage.py --list` shows them all.
 !nvidia-smi --query-gpu=name,memory.total --format=csv
-!{cmd}
+!python scripts/run_stage.py {STAGE}
 """),
 ]
 

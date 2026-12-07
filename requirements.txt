@@ -24,7 +24,7 @@ transformers>=4.56      # from_pretrained(dtype=...)
 datasets>=3.0
 accelerate>=1.0
 peft>=0.13
-trl>=0.12
+trl>=1.0                 # SFTConfig(assistant_only_loss=...)
 huggingface_hub>=0.26
 safetensors>=0.4
 bitsandbytes>=0.44 ; platform_system == "Linux"   # QLoRA / 8-bit optimizers (GPU only)

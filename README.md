@@ -132,6 +132,26 @@ A larger Urdu share does improve Urdu, but with diminishing returns (−10 % per
 while English degrades sharply once the replay buffer disappears (+17 % perplexity at 100 % Urdu vs the base
 model). 70 % Urdu keeps almost all of the Urdu gain with no English loss, which is why it is the main run.
 
+## Stage 3 — supervised fine-tuning (SFT)
+
+| Run | Command | Starting weights | Hub |
+|---|---|---|---|
+| **Final model** | `torchrun --nproc_per_node 2 -m urdu_llm.sft.train --config configs/sft/sft_from_cpt.yaml` | merged CPT model | `…-sft` |
+| Q2 baseline | `... --config configs/sft/sft_from_base.yaml` | original Qwen2.5-0.5B | `…-sft-from-base` |
+
+On Kaggle: `STAGE = "sft_all"` runs both (stage table: `python scripts/run_stage.py --list`).
+
+* TRL `SFTTrainer` on the 40k-conversation bilingual SFT set (58 % Urdu answers), 2 epochs.
+* Our ChatML template marks assistant turns with `{% generation %}`, so the loss is computed on **assistant
+  tokens only**, including the closing `<|im_end|>` (the model learns to stop); `<|im_end|>` is the EOS of the
+  fine-tuned model and `<|endoftext|>` the pad token.
+* LoRA r = 64 on all linear layers, 32 conversations per step, LR 1e-4 cosine; **length-grouped batches**
+  (conversations of similar length batched together, batch order random) instead of packing, which on a T4
+  (no flash-attention) would let packed conversations attend to each other.
+* Both runs share every setting except the starting weights (checked by a unit test), so their difference
+  answers Q2. Each run ends with greedy answers to 12 evaluation prompts (`samples.jsonl`) and their
+  language-consistency rate as a quick sanity check; the full evaluation is Stage 4.
+
 ## Repository layout
 
 ```

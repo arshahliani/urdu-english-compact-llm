@@ -7,3 +7,7 @@ run_name: sft_from_base
 
 init:
   model_path: ${model.base_id}
+  hub_suffix: null
+
+hub_push:
+  merged_suffix: sft-from-base   # <user>/<repo_prefix>-sft-from-base
