@@ -5,7 +5,8 @@
 
 ``plot_run`` draws training loss and the Urdu / English validation loss
 (evaluated at step 0 = base model, then every ``eval_steps``) against tokens seen.
-``plot_ablation`` draws held-out perplexity against the Urdu share of the mix.
+``plot_ablation`` draws validation perplexity against the Urdu share of the mix,
+with the base model (step-0 evaluation of the same sets) as a reference line.
 """
 from __future__ import annotations
 
@@ -93,7 +94,7 @@ def plot_ablation(run_dirs: list[Path], out: str | Path) -> Path:
     rows.sort(key=lambda r: r[0])
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
     for ax, lang, color in ((axes[0], "urdu", URDU), (axes[1], "english", ENGLISH)):
-        key = f"heldout_{lang}_ppl"
+        key = f"val_{lang}_ppl"  # same split as the step-0 base-model value
         xs = [r[0] for r in rows if key in r[1]["final"]]
         ys = [r[1]["final"][key] for r in rows if key in r[1]["final"]]
         ax.plot(xs, ys, color=color, linewidth=2, marker="o", markersize=7)
@@ -103,9 +104,9 @@ def plot_ablation(run_dirs: list[Path], out: str | Path) -> Path:
         before = rows[0][1].get("before", {}).get(f"eval_{lang}_ppl")
         if before:
             ax.axhline(before, color=NEUTRAL, linestyle="--", linewidth=1)
-            ax.annotate(f"base model (val) {before:.2f}", (xs[0], before), xytext=(0, 4),
+            ax.annotate(f"base model {before:.2f}", (xs[0], before), xytext=(0, 4),
                         textcoords="offset points", color=NEUTRAL, fontsize=8)
-        ax.set_title(f"{lang.capitalize()} held-out perplexity", color=TEXT, fontsize=11, fontweight="bold")
+        ax.set_title(f"{lang.capitalize()} validation perplexity", color=TEXT, fontsize=11, fontweight="bold")
         ax.set_xlabel("Urdu share of CPT tokens (%)", color=NEUTRAL)
         ax.set_xticks(xs)
         _style(ax)

@@ -12,7 +12,7 @@ The result is compared with the untouched base model and the official
 [`Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using perplexity, LLM-as-a-judge
 scoring and a response-language consistency metric.
 
-> **Status:** Parts 0–1 (scaffold, data curation) are complete. Later stages are added one part at a time — see
+> **Status:** Parts 0–2 (scaffold, data curation, continual pre-training) are complete. Later stages are added one part at a time — see
 > [Progress](#progress).
 
 ---
@@ -115,6 +115,23 @@ English forgetting. Each run ends with held-out perplexity in both languages (`o
 
 Urdu loss falls steadily while English loss stays flat: the 30 % English replay prevents forgetting.
 
+**Q1 ablation** (4 × 20 M tokens, only the Urdu share changes; details in
+[report/results/q1_ablation.md](report/results/q1_ablation.md)):
+
+| Urdu share | Urdu val PPL | Δ vs base | English val PPL | Δ vs base | Urdu held-out PPL | English held-out PPL |
+|---:|---:|---:|---:|---:|---:|---:|
+| base model | 14.30 | — | 15.07 | — | — | — |
+| 50 % | 6.66 | -53.4 % | 14.71 | -2.4 % | 6.69 | 14.25 |
+| 70 % | 6.32 | -55.8 % | 14.89 | -1.2 % | 6.36 | 14.43 |
+| 90 % | 6.07 | -57.5 % | 15.33 | +1.7 % | 6.10 | 14.86 |
+| 100 % | 5.97 | -58.2 % | 17.60 | +16.8 % | 6.00 | 17.13 |
+
+![Q1 ablation](report/figures/cpt_ablation_ppl.png)
+
+A larger Urdu share does improve Urdu, but with diminishing returns (−10 % perplexity from 50 % to 100 % Urdu),
+while English degrades sharply once the replay buffer disappears (+17 % perplexity at 100 % Urdu vs the base
+model). 70 % Urdu keeps almost all of the Urdu gain with no English loss, which is why it is the main run.
+
 ## Repository layout
 
 ```
@@ -174,8 +191,8 @@ every number in the report can be traced back to an exact configuration.
 |---|---|---|
 | 0 | Repository scaffold, configs, shared utilities, tests, Kaggle runner | ✅ done |
 | 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ✅ done |
-| 2 | Continual pre-training (main run + Q1 ablations), loss curves | ⏳ next |
-| 3 | Supervised fine-tuning (from CPT and from base) | — |
+| 2 | Continual pre-training (main run + Q1 ablations), loss curves | ✅ done |
+| 3 | Supervised fine-tuning (from CPT and from base) | ⏳ next |
 | 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | — |
 | 5 | Hugging Face Hub weights, Gradio demo, technical report | — |
 

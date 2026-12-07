@@ -1,0 +1,27 @@
+{
+ "final": {
+  "val_urdu_loss": 1.7872871160507202,
+  "val_urdu_ppl": 5.973225797408997,
+  "val_english_loss": 2.867889881134033,
+  "val_english_ppl": 17.599841232698832,
+  "heldout_urdu_loss": 1.7912940979003906,
+  "heldout_urdu_ppl": 5.9972084216446575,
+  "heldout_english_loss": 2.840982437133789,
+  "heldout_english_ppl": 17.132588963408995
+ },
+ "before": {
+  "eval_urdu_loss": 2.659994602203369,
+  "eval_urdu_ppl": 14.29621193042474,
+  "eval_english_loss": 2.7126972675323486,
+  "eval_english_ppl": 15.069868211827997
+ },
+ "run_name": "cpt_abl_u100",
+ "mix": "u100",
+ "urdu_ratio": 1.0,
+ "steps": 306,
+ "tokens_per_step": 65536,
+ "train_tokens": 20054016,
+ "train_minutes": 119.3,
+ "precision": "fp16",
+ "gpus": 2
+}
