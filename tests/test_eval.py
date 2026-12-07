@@ -87,3 +87,24 @@ def test_aggregate_and_markdown(tmp_path):
     assert s["pairwise"]["qwen_base vs sft_from_cpt"] == {"wins": 0, "losses": 2, "ties": 0, "win_rate": 0.0}
     md = markdown(s)
     assert "CPT → SFT (final)" in md and "| 8.0 |" in md
+
+
+def test_judge_model_probe_and_permanent_errors():
+    from urdu_llm.eval.judge import is_permanent, pick_model
+
+    class Models:
+        def generate_content(self, model, contents):
+            if model == "retired":
+                raise RuntimeError("404 NOT_FOUND. This model is no longer available to new users")
+            if model == "busy":
+                raise RuntimeError("429 RESOURCE_EXHAUSTED quota")
+            return "OK"
+
+    class Client:
+        models = Models()
+
+    assert pick_model(Client(), ["retired", "good"]) == "good"
+    assert pick_model(Client(), ["retired", "busy", "good"]) == "busy"     # exists, only rate-limited
+    with pytest.raises(SystemExit):
+        pick_model(Client(), ["retired"])
+    assert is_permanent(RuntimeError("404 NOT_FOUND")) and not is_permanent(RuntimeError("429 RESOURCE_EXHAUSTED"))

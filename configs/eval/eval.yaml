@@ -40,7 +40,9 @@ generation:
 
 judge:
   provider: gemini
-  model: gemini-2.5-flash   # if unavailable, the newest available "flash" model is used (logged)
+  # Tried in order with a one-word probe; the first usable one judges everything (logged + stored per row).
+  # gemini-2.5-flash is retired for new API keys ("no longer available to new users").
+  model: [gemini-3.5-flash, gemini-3.5-flash-lite, gemini-flash-latest, gemini-flash-lite-latest]
   api_key_env: GEMINI_API_KEY
   temperature: 0.0
   criteria: [helpfulness, correctness, fluency, language_consistency]   # 1-10 each

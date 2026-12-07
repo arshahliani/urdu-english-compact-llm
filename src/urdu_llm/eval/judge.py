@@ -77,21 +77,26 @@ def parse_scores(text: str, n: int, criteria: list[str]) -> dict[int, dict]:
     return out
 
 
-def pick_model(client, wanted: str) -> str:
-    names = []
-    try:
-        names = [m.name.split("/")[-1] for m in client.models.list()]
-    except Exception as e:  # listing is optional
-        log.warning("could not list Gemini models (%s); using %s", e, wanted)
-        return wanted
-    if wanted in names:
-        return wanted
-    flash = sorted(n for n in names if "flash" in n and not any(x in n for x in ("lite", "image", "tts", "live",
-                                                                               "audio", "thinking", "exp")))
-    if not flash:
-        raise RuntimeError(f"{wanted} not available and no flash model found: {names}")
-    log.warning("judge model %s not available; using %s", wanted, flash[-1])
-    return flash[-1]
+PERMANENT = ("404", "NOT_FOUND", "400", "INVALID_ARGUMENT", "API_KEY_INVALID", "403", "PERMISSION_DENIED")
+
+
+def is_permanent(err: Exception) -> bool:
+    """Errors that retrying cannot fix (retired model, bad key, bad request) - quota/5xx are transient."""
+    msg = str(err)
+    return any(code in msg for code in PERMANENT) and "RESOURCE_EXHAUSTED" not in msg
+
+
+def pick_model(client, candidates: list[str]) -> str:
+    """First candidate that answers a one-word probe (Google retires model ids for new API keys)."""
+    for name in candidates:
+        try:
+            client.models.generate_content(model=name, contents="Reply with the single word OK.")
+            return name
+        except Exception as e:  # noqa: BLE001
+            log.warning("judge model %s unusable: %s", name, str(e)[:160])
+            if not is_permanent(e):     # rate-limited but exists -> use it, the main loop backs off
+                return name
+    raise SystemExit(f"none of the judge models {candidates} is available for this API key")
 
 
 def main() -> None:
@@ -113,7 +118,8 @@ def main() -> None:
     from google.genai import types
 
     client = genai.Client(api_key=get_secret(jc["api_key_env"]))
-    judge_model = pick_model(client, jc["model"])
+    candidates = jc["model"] if isinstance(jc["model"], list) else [jc["model"]]
+    judge_model = pick_model(client, candidates)
     out_path = res_dir / "judge.jsonl"
     # resume only rows judged with exactly this set of models (adding a model re-judges everything)
     done = {(r["id"], r["order"]) for r in read_jsonl(out_path)
@@ -124,6 +130,7 @@ def main() -> None:
              jc["orders"], len(done))
 
     last = 0.0
+    failed = 0
     for item in items:
         base_order = models[:]
         random.Random(f"{seed}-{item['id']}").shuffle(base_order)
@@ -145,12 +152,15 @@ def main() -> None:
                     scores = parse_scores(resp.text or "", len(order), jc["criteria"])
                     break
                 except Exception as e:  # rate limit / transient / malformed JSON -> back off and retry
+                    if is_permanent(e):
+                        raise SystemExit(f"judge request failed permanently: {str(e)[:300]}")
                     delay = min(120, 10 * 2 ** attempt)
                     log.warning("%s order %d attempt %d failed: %s -> retry in %ds", item["id"], k, attempt + 1,
                                 str(e)[:200], delay)
                     time.sleep(delay)
             else:
                 log.error("giving up on %s order %d", item["id"], k)
+                failed += 1
                 continue
             row = {"id": item["id"], "task": item["task"], "expected_lang": item["expected_lang"], "order": k,
                    "judge": judge_model,
@@ -160,6 +170,11 @@ def main() -> None:
             log.info("%s order %d: %s", item["id"], k,
                      {m: sum(scores[i + 1][c] for c in jc["criteria"]) / len(jc["criteria"])
                       for i, m in enumerate(order)})
+    judged = sum(1 for r in read_jsonl(out_path) if sorted(r["scores"]) == sorted(models)) if out_path.exists() else 0
+    log.info("judge finished: %d / %d judgements stored, %d failed (re-run to fill gaps)", judged,
+             len(items) * jc["orders"], failed)
+    if judged == 0:
+        raise SystemExit("no judgements were produced")
 
 
 if __name__ == "__main__":
