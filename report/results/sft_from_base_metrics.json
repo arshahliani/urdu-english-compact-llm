@@ -1,0 +1,14 @@
+{
+ "run_name": "sft_from_base",
+ "init": "Qwen/Qwen2.5-0.5B",
+ "steps": 2530,
+ "examples_seen": 80960,
+ "epochs": 2,
+ "train_minutes": 196.5,
+ "precision": "fp16",
+ "gpus": 2,
+ "val_loss_before": 1.752584457397461,
+ "val_loss": 1.0761826038360596,
+ "val_ppl": 2.9334599710588782,
+ "sample_language_consistency": 0.8333333333333334
+}

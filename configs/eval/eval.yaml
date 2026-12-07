@@ -1,41 +1,46 @@
-# Stage 4 - evaluation & ablation analysis.
+# Stage 4 - evaluation (perplexity, generation, automatic metrics, LLM-as-a-judge).
 _base_: ../base.yaml
 
 run_name: eval
 
-# Every model that is evaluated. `kind` decides which metrics apply:
-#   base -> perplexity only (cannot chat);  chat -> perplexity + judge + language consistency
+# Models under test. `path` is a Hub id or local dir; `hub_suffix` means
+# <HF_USERNAME>/<repo_prefix>-<suffix> (our own uploads). `chat: false` models
+# get perplexity only... except that the brief asks to compare against the base
+# model as well, so the base model is ALSO prompted (with the same ChatML prompt)
+# to show what SFT adds.
 models:
-  qwen_base:      {path: "${model.base_id}",                     kind: base}
-  qwen_instruct:  {path: "${model.instruct_id}",                 kind: chat}
-  cpt_u70:        {path: "${paths.output_dir}/cpt_u70/merged",   kind: base}
-  cpt_abl_u50:    {path: "${paths.output_dir}/cpt_abl_u50/merged",  kind: base}
-  cpt_abl_u70:    {path: "${paths.output_dir}/cpt_abl_u70/merged",  kind: base}
-  cpt_abl_u90:    {path: "${paths.output_dir}/cpt_abl_u90/merged",  kind: base}
-  cpt_abl_u100:   {path: "${paths.output_dir}/cpt_abl_u100/merged", kind: base}
-  sft_from_base:  {path: "${paths.output_dir}/sft_from_base/merged", kind: chat}
-  sft_from_cpt:   {path: "${paths.output_dir}/sft_from_cpt/merged",  kind: chat}   # final model
+  qwen_base:      {path: "${model.base_id}",     generate: true}
+  qwen_instruct:  {path: "${model.instruct_id}", generate: true}
+  cpt_u70:        {hub_suffix: cpt,              generate: false}   # pre-trained only: perplexity
+  sft_from_base:  {hub_suffix: sft-from-base,    generate: true}    # Q2 baseline
+  sft_from_cpt:   {hub_suffix: sft,              generate: true}    # FINAL MODEL
+
+# The Q1 ablation models are compared with their CPT-time validation / held-out
+# perplexities (report/results/q1_ablation.md); they are not re-evaluated here.
 
 perplexity:
-  # Held-out sets built in Stage 1 and never used for training.
   datasets:
-    urdu_val:    ${paths.data_dir}/eval/urdu_heldout.jsonl
-    english_val: ${paths.data_dir}/eval/english_heldout.jsonl
+    urdu: ${paths.data_dir}/eval/urdu_heldout.jsonl
+    english: ${paths.data_dir}/eval/english_heldout.jsonl
   max_seq_len: 1024
-  stride: 512          # sliding window, so every token has >= 512 tokens of context
-  max_tokens: 2000000  # cap per dataset to keep runtime bounded
+  stride: 512            # sliding window: every scored token has >= 512 tokens of context
+  max_tokens: 1000000    # per dataset (first documents of the held-out file)
+  batch_size: 2
 
 generation:
-  prompts: eval_prompts/bilingual_prompts.jsonl   # 50+ curated prompts (QA, summarization, translation)
+  prompts: eval_prompts/bilingual_prompts.jsonl   # 60 curated prompts (QA, summarisation, translation)
   max_new_tokens: 384
   do_sample: false       # greedy -> deterministic, comparable outputs
   repetition_penalty: 1.1
+  batch_size: 12
 
 judge:
   provider: gemini
-  model: gemini-2.5-flash   # confirmed against the available API models in Stage 4
+  model: gemini-2.5-flash   # if unavailable, the newest available "flash" model is used (logged)
   api_key_env: GEMINI_API_KEY
   temperature: 0.0
-  # Each answer is scored 1-10 on these criteria; the rubric lives in src/urdu_llm/eval.
-  criteria: [helpfulness, correctness, fluency, language_consistency]
-  pairwise: true            # also run A-vs-B comparisons with positions swapped (removes order bias)
+  criteria: [helpfulness, correctness, fluency, language_consistency]   # 1-10 each
+  orders: 2                 # every prompt judged twice, answer order reversed -> no position bias
+  requests_per_minute: 8    # free-tier friendly
+
+results_dir: ${paths.output_dir}/eval

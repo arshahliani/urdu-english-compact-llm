@@ -91,14 +91,29 @@ def upload_folder(cfg: dict, folder: str | Path, suffix: str, path_in_repo: str 
     return rid
 
 
+def push_eval(cfg: dict) -> str:
+    """Upload the evaluation outputs (perplexities, generations, judge scores) to the final model repo."""
+    folder = Path(cfg["paths"]["output_dir"]) / "eval"
+    return upload_folder(cfg, folder, "sft", path_in_repo="eval", message="evaluation results")
+
+
+def pull_eval(cfg: dict) -> Path:
+    from huggingface_hub import snapshot_download
+
+    out = Path(cfg["paths"]["output_dir"])
+    snapshot_download(repo_id(cfg, "sft"), local_dir=str(out), allow_patterns=["eval/*"], token=_token())
+    log.info("downloaded evaluation results -> %s", out / "eval")
+    return out / "eval"
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Sync processed data with the Hugging Face Hub.")
-    ap.add_argument("action", choices=["push-data", "pull-data"])
+    ap = argparse.ArgumentParser(description="Sync processed data / evaluation results with the Hugging Face Hub.")
+    ap.add_argument("action", choices=["push-data", "pull-data", "push-eval", "pull-eval"])
     ap.add_argument("--config", default=str(REPO_ROOT / "configs" / "base.yaml"))
     ap.add_argument("overrides", nargs="*")
     args = ap.parse_args()
     cfg = load_config(args.config, args.overrides)
-    push_data(cfg) if args.action == "push-data" else pull_data(cfg)
+    {"push-data": push_data, "pull-data": pull_data, "push-eval": push_eval, "pull-eval": pull_eval}[args.action](cfg)
 
 
 if __name__ == "__main__":

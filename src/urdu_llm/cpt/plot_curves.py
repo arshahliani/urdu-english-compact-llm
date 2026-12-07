@@ -28,7 +28,10 @@ def _style(ax):
     for side in ("left", "bottom"):
         ax.spines[side].set_color(GRID)
     ax.tick_params(colors=NEUTRAL, labelsize=9)
-    ax.ticklabel_format(axis="y", useOffset=False)
+    try:
+        ax.ticklabel_format(axis="y", useOffset=False)
+    except AttributeError:  # categorical y axis (horizontal bars)
+        pass
 
 
 def _load(run_dir: Path) -> tuple[list[dict], dict]:

@@ -22,6 +22,14 @@ CPT = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.cpt.train --config configs/
 SFT = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.sft.train --config configs/sft"
 CAL = f"torchrun --nproc_per_node={GPUS} -m urdu_llm.sft.calibrate_stop --config"
 PULL = "python -m urdu_llm.hub pull-data && "
+EVAL = "python -m urdu_llm.eval.run"
+# Two T4s: base/instruct/CPT on one GPU, the two SFT models on the other, in parallel.
+EVAL_GEN = (f"({EVAL} --models qwen_base,qwen_instruct,cpt_u70 --device cuda:0 & P=$!; "
+            f"{EVAL} --models sft_from_base,sft_from_cpt --device cuda:1; S=$?; wait $P && [ $S -eq 0 ])"
+            if GPUS >= 2 else EVAL)
+# Results are pushed before judging, so a judge failure (missing key, quota) loses nothing.
+JUDGE = ("python -m urdu_llm.hub push-eval && python -m urdu_llm.eval.judge && "
+         "python -m urdu_llm.eval.report && python -m urdu_llm.hub push-eval")
 
 STAGES = {
     "smoke_test": "python scripts/smoke_test.py",
@@ -37,6 +45,9 @@ STAGES = {
     "sft_all": PULL + f"{SFT}/sft_from_cpt.yaml && {SFT}/sft_from_base.yaml",
     # ---- Stage 3b: stop-token calibration (train only the <|im_start|>/<|im_end|> rows)
     "sft_calibrate": PULL + " && ".join(f"{CAL} configs/sft/sft_from_{r}.yaml" for r in ("cpt", "base")),
+    # ---- Stage 4: evaluation (perplexity, generation, Gemini judge, report) --------
+    "eval_all": PULL + EVAL_GEN + " && " + JUDGE,
+    "eval_judge": "python -m urdu_llm.hub pull-eval && " + JUDGE.split(" && ", 1)[1],
 }
 
 

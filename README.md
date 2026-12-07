@@ -12,7 +12,7 @@ The result is compared with the untouched base model and the official
 [`Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using perplexity, LLM-as-a-judge
 scoring and a response-language consistency metric.
 
-> **Status:** Parts 0–2 (scaffold, data curation, continual pre-training) are complete. Later stages are added one part at a time — see
+> **Status:** Parts 0–3 (scaffold, data curation, continual pre-training, SFT) are complete; evaluation is next. Later stages are added one part at a time — see
 > [Progress](#progress).
 
 ---
@@ -160,6 +160,49 @@ On Kaggle: `STAGE = "sft_all"` runs both (stage table: `python scripts/run_stage
   assistant-only loss (`urdu_llm.sft.calibrate_stop`), measuring *stop accuracy* before and after. Both Q2 models
   receive the identical calibration; every other weight is unchanged (verified).
 
+### Results (Kaggle 2×T4, fp16, ~195 min per run + 9 min calibration)
+
+| Run | Val loss before SFT | Final val loss (ppl) | Stop accuracy before → after calibration | 12 sample prompts: stop / right language |
+|---|---:|---:|---:|---:|
+| **CPT → SFT (final)** | 1.469 | **1.020** (2.77) | 0 % → 91.7 % | 12/12 / 12/12 |
+| base → SFT (Q2 baseline) | 1.753 | 1.076 (2.93) | 0 % → 92.3 % | 12/12 / 12/12 |
+
+![SFT validation loss, CPT→SFT vs base→SFT](report/figures/sft_q2_val_loss.png)
+
+Starting from the CPT model gives a lower validation loss at every evaluation step and a 5 % lower final loss
+on the same data with the same budget — the first evidence for **Q2**. The samples show the same picture
+qualitatively: the CPT-initialised model names Allama Iqbal correctly, where the base-initialised model
+invents names and places. The full comparison (Gemini judge, chrF++, held-out perplexity) is Stage 4.
+Metrics and samples: [`report/results/sft_from_*`](report/results).
+
+## Stage 4 — evaluation
+
+`STAGE = "eval_all"` on Kaggle (needs the `GEMINI_API_KEY` secret for the judge; ~40–70 min on 2×T4):
+
+1. **Perplexity** (`urdu_llm.eval.run`): sliding window (1,024 tokens, stride 512) over the first 1 M tokens
+   of the held-out Urdu and English sets, for base, Instruct, CPT and both SFT models.
+2. **Generation**: the 60 curated bilingual prompts (QA, summarisation, translation; 30 Urdu, 30 English),
+   the same ChatML prompt for every model, greedy decoding, ≤ 384 new tokens.
+3. **Automatic metrics** (`urdu_llm.eval.report`): response-language consistency (script-based language ID),
+   stop rate, chrF++ against the reference answers.
+4. **LLM-as-a-judge** (`urdu_llm.eval.judge`, Gemini): blind and listwise — all answers to a prompt are scored
+   together under anonymous labels, 1–10 for helpfulness, correctness, fluency and language consistency;
+   every prompt is judged twice with the answer order reversed to cancel position bias. The run resumes
+   after interruptions (free-tier rate limits); `STAGE = "eval_judge"` re-runs only the judge and report.
+
+Raw outputs go to the `…-sft` model repo under `eval/`; the summary to
+[`report/results/eval_summary.md`](report/results) and `report/figures/eval_*.png`.
+
+## Demo
+
+```bash
+python -m urdu_llm.demo.app                 # final model from the Hub, http://127.0.0.1:7860 (CPU is fine)
+python -m urdu_llm.demo.app --compare       # + side-by-side tab with the base → SFT baseline (Q2)
+python -m urdu_llm.demo.app --share         # temporary public gradio.live link
+```
+
+Streaming chat with example prompts in both languages, an editable system prompt, greedy or sampled decoding.
+
 ## Repository layout
 
 ```
@@ -220,8 +263,8 @@ every number in the report can be traced back to an exact configuration.
 | 0 | Repository scaffold, configs, shared utilities, tests, Kaggle runner | ✅ done |
 | 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ✅ done |
 | 2 | Continual pre-training (main run + Q1 ablations), loss curves | ✅ done |
-| 3 | Supervised fine-tuning (from CPT and from base) | ⏳ next |
-| 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | — |
+| 3 | Supervised fine-tuning (from CPT and from base), stop-token calibration | ✅ done |
+| 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | ⏳ code ready, Kaggle run pending |
 | 5 | Hugging Face Hub weights, Gradio demo, technical report | — |
 
 ## Acknowledgements

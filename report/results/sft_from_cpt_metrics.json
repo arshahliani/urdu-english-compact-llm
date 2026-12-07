@@ -1,0 +1,14 @@
+{
+ "run_name": "sft_from_cpt",
+ "init": "arehmanshahliani/urdu-english-qwen2.5-0.5b-cpt",
+ "steps": 2530,
+ "examples_seen": 80960,
+ "epochs": 2,
+ "train_minutes": 194.7,
+ "precision": "fp16",
+ "gpus": 2,
+ "val_loss_before": 1.4693703651428223,
+ "val_loss": 1.0203747749328613,
+ "val_ppl": 2.774234282626375,
+ "sample_language_consistency": 0.9166666666666666
+}
