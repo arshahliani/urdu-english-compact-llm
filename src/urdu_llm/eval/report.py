@@ -39,6 +39,36 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else float("nan")
 
 
+def judge_agreement(a_rows: list[dict], b_rows: list[dict], crit: list[str]) -> dict:
+    """Agreement of two judges on the (prompt, order) pairs both judged: Pearson r of per-answer overall
+    scores, and how often they order a pair of answers the same way (ties excluded)."""
+    import itertools
+
+    a = {(r["id"], r["order"]): r["scores"] for r in a_rows}
+    b = {(r["id"], r["order"]): r["scores"] for r in b_rows}
+    xs, ys, same, pairs = [], [], 0, 0
+    for key in a.keys() & b.keys():
+        oa = {m: mean(v[c] for c in crit) for m, v in a[key].items()}
+        ob = {m: mean(v[c] for c in crit) for m, v in b[key].items()}
+        for m in oa:
+            xs.append(oa[m])
+            ys.append(ob[m])
+        for m1, m2 in itertools.combinations(sorted(oa), 2):
+            da, db = oa[m1] - oa[m2], ob[m1] - ob[m2]
+            if da and db:
+                pairs += 1
+                same += (da > 0) == (db > 0)
+    n = len(xs)
+    if n < 3:
+        return {"shared_judgements": len(a.keys() & b.keys())}
+    mx, my = mean(xs), mean(ys)
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    sy = math.sqrt(sum((y - my) ** 2 for y in ys))
+    return {"shared_judgements": len(a.keys() & b.keys()), "pearson_r": cov / (sx * sy) if sx and sy else float("nan"),
+            "pair_order_agreement": same / pairs if pairs else float("nan"), "compared_pairs": pairs}
+
+
 def aggregate(cfg: dict) -> dict:
     res = Path(cfg["results_dir"])
     crit = cfg["judge"]["criteria"]
@@ -69,6 +99,14 @@ def aggregate(cfg: dict) -> dict:
         if judged:   # keep only rows judged with the latest model set (a re-judge with more models appends)
             latest = sorted(judged[-1]["scores"])
             judged = [r for r in judged if sorted(r["scores"]) == latest]
+        by_judge = defaultdict(list)
+        for r in judged:
+            by_judge[r["judge"]].append(r)
+        if by_judge:   # primary judge = the one with most judgements; others only for agreement
+            primary = max(by_judge, key=lambda j: len(by_judge[j]))
+            out["judge_agreement"] = {j: judge_agreement(by_judge[primary], rows, crit)
+                                      for j, rows in by_judge.items() if j != primary}
+            judged = by_judge[primary]
         out["judge_model"] = judged[0]["judge"] if judged else None
         per_item: dict = defaultdict(lambda: defaultdict(list))          # (id) -> model -> [overall per order]
         cells: dict = defaultdict(lambda: defaultdict(list))             # model -> key -> scores
@@ -166,6 +204,8 @@ def figures(summary: dict) -> list[Path]:
 
 def markdown(summary: dict) -> str:
     L = ["# Evaluation summary", ""]
+    if summary.get("judge_model"):
+        L += [f"Judge: `{summary['judge_model']}`, {summary.get('n_judged_prompts')} prompts.", ""]
     ppl = summary["perplexity"]
     if ppl:
         L += ["## Perplexity (held-out, sliding window 1,024 / stride 512)", "",
@@ -189,6 +229,11 @@ def markdown(summary: dict) -> str:
                      f"{f(g, 'language_consistency', 100)} % | {f(g, 'stop_rate', 100)} % | {f(g, 'chrf_qa')} | "
                      f"{f(g, 'chrf_summarization')} | {f(g, 'chrf_translation')} |")
         L.append("")
+    for j, ag in (summary.get("judge_agreement") or {}).items():
+        if "pearson_r" in ag:
+            L += [f"Second judge `{j}` on {ag['shared_judgements']} shared judgements: Pearson r = {ag['pearson_r']:.2f} "
+                  f"(per-answer overall score); same preference on {100 * ag['pair_order_agreement']:.0f} % of "
+                  f"{ag['compared_pairs']} answer pairs.", ""]
     if summary.get("pairwise"):
         L += [f"## Pairwise (per-prompt judge score, {summary.get('n_judged_prompts')} prompts, both answer orders)", "",
               "| Comparison | Wins | Losses | Ties | Win rate |", "|---|---:|---:|---:|---:|"]

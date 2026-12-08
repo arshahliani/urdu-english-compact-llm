@@ -123,15 +123,18 @@ def main() -> None:
     out_path = res_dir / "judge.jsonl"
     # resume only rows judged with exactly this set of models (adding a model re-judges everything)
     done = {(r["id"], r["order"]) for r in read_jsonl(out_path)
-            if sorted(r["scores"]) == sorted(models)} if out_path.exists() else set()
+            if sorted(r["scores"]) == sorted(models) and r["judge"] == judge_model} if out_path.exists() else set()
     interval = 60.0 / jc.get("requests_per_minute", 8)
     seed = cfg["project"]["seed"]
     log.info("judge=%s | models=%s | %d prompts x %d orders (%d already done)", judge_model, models, len(items),
              jc["orders"], len(done))
 
     last = 0.0
-    failed = 0
+    failed = streak = 0
     for item in items:
+        if streak >= 3:   # several prompts in a row exhausted every retry: the daily quota is used up
+            log.error("3 prompts in a row failed - stopping (daily quota?); re-run eval_judge later to resume")
+            break
         base_order = models[:]
         random.Random(f"{seed}-{item['id']}").shuffle(base_order)
         for k in range(jc["orders"]):
@@ -161,7 +164,9 @@ def main() -> None:
             else:
                 log.error("giving up on %s order %d", item["id"], k)
                 failed += 1
+                streak += 1
                 continue
+            streak = 0
             row = {"id": item["id"], "task": item["task"], "expected_lang": item["expected_lang"], "order": k,
                    "judge": judge_model,
                    "scores": {m: scores[i + 1] for i, m in enumerate(order)}, "positions": order}
@@ -170,7 +175,8 @@ def main() -> None:
             log.info("%s order %d: %s", item["id"], k,
                      {m: sum(scores[i + 1][c] for c in jc["criteria"]) / len(jc["criteria"])
                       for i, m in enumerate(order)})
-    judged = sum(1 for r in read_jsonl(out_path) if sorted(r["scores"]) == sorted(models)) if out_path.exists() else 0
+    judged = sum(1 for r in read_jsonl(out_path) if sorted(r["scores"]) == sorted(models)
+                 and r["judge"] == judge_model) if out_path.exists() else 0
     log.info("judge finished: %d / %d judgements stored, %d failed (re-run to fill gaps)", judged,
              len(items) * jc["orders"], failed)
     if judged == 0:

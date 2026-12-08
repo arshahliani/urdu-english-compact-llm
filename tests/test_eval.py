@@ -108,3 +108,16 @@ def test_judge_model_probe_and_permanent_errors():
     with pytest.raises(SystemExit):
         pick_model(Client(), ["retired"])
     assert is_permanent(RuntimeError("404 NOT_FOUND")) and not is_permanent(RuntimeError("429 RESOURCE_EXHAUSTED"))
+
+
+def test_judge_agreement_identical_and_reversed():
+    from urdu_llm.eval.report import judge_agreement
+
+    def rows(sc):
+        return [{"id": f"q{i}", "order": 0, "scores": {m: dict.fromkeys(CRIT, v) for m, v in s.items()}}
+                for i, s in enumerate(sc)]
+    a = rows([{"x": 2, "y": 8, "z": 5}, {"x": 9, "y": 1, "z": 4}])
+    same = judge_agreement(a, a, CRIT)
+    assert same["pearson_r"] == pytest.approx(1.0) and same["pair_order_agreement"] == 1.0
+    flipped = judge_agreement(a, rows([{"x": 8, "y": 2, "z": 5}, {"x": 1, "y": 9, "z": 6}]), CRIT)
+    assert flipped["pair_order_agreement"] == 0.0
