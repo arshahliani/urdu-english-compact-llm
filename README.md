@@ -12,8 +12,22 @@ The result is compared with the untouched base model and the official
 [`Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) using perplexity, LLM-as-a-judge
 scoring and a response-language consistency metric.
 
-> **Status:** Parts 0–3 (scaffold, data curation, continual pre-training, SFT) are complete; evaluation is next. Later stages are added one part at a time — see
-> [Progress](#progress).
+> **Status:** complete — data, CPT, SFT, evaluation, Hub weights, Gradio demo and the
+> [technical report](report/technical_report.pdf). See [Results](#results-at-a-glance) and [Progress](#progress).
+
+## Results at a glance
+
+| Model | Urdu PPL ↓ | English PPL ↓ | Judge (1–10) ↑ | Right language | Stops | chrF++ transl. |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen2.5-0.5B (base) | 11.51 | 13.43 | 3.5 | 55 % | 22 % | 4.1 |
+| Qwen2.5-0.5B-Instruct (own prompt) | 12.18 | 14.04 | 5.5 | 83 % | 73 % | 9.9 |
+| base → SFT (Q2 baseline) | 7.90 | 14.61 | 7.2 | 100 % | 98 % | 37.8 |
+| **CPT → SFT (final)** | 5.16 | 14.47 | **7.5** | **100 %** | **100 %** | **46.2** |
+
+* **Q1:** a larger Urdu share helps Urdu with sharply diminishing returns; English is forgotten only without
+  replay (+17 % perplexity at 100 % Urdu). 70 % Urdu keeps nearly all the gain at no English cost.
+* **Q2:** CPT → SFT beats direct SFT — Urdu perplexity 5.16 vs 7.90, preferred by the blind judge on 32 vs 14
+  prompts (sign test p = 0.011), with the largest gain on translation (13 wins, 0 losses).
 
 ---
 
@@ -182,16 +196,28 @@ Metrics and samples: [`report/results/sft_from_*`](report/results).
 1. **Perplexity** (`urdu_llm.eval.run`): sliding window (1,024 tokens, stride 512) over the first 1 M tokens
    of the held-out Urdu and English sets, for base, Instruct, CPT and both SFT models.
 2. **Generation**: the 60 curated bilingual prompts (QA, summarisation, translation; 30 Urdu, 30 English),
-   the same ChatML prompt for every model, greedy decoding, ≤ 384 new tokens.
+   the same ChatML prompt (with our bilingual system prompt) for every model, greedy decoding, ≤ 384 new
+   tokens. Qwen2.5-0.5B-Instruct is evaluated twice: with our prompt and with its own chat template and
+   default system prompt — our prompt mentions Urdu, which tips the small Instruct model into broken Urdu
+   even for English questions, so its own prompt is the fairer baseline.
 3. **Automatic metrics** (`urdu_llm.eval.report`): response-language consistency (script-based language ID),
    stop rate, chrF++ against the reference answers.
 4. **LLM-as-a-judge** (`urdu_llm.eval.judge`, Gemini): blind and listwise — all answers to a prompt are scored
    together under anonymous labels, 1–10 for helpfulness, correctness, fluency and language consistency;
-   every prompt is judged twice with the answer order reversed to cancel position bias. The run resumes
-   after interruptions (free-tier rate limits); `STAGE = "eval_judge"` re-runs only the judge and report.
+   every prompt is judged twice with the answer order reversed to cancel position bias. The judge model is
+   the first usable one of a candidate list (`gemini-2.5-flash` is retired for new API keys); the main
+   judge is `gemini-3.5-flash-lite`, and 31 judgements by `gemini-3.5-flash` (its free daily limit) are kept
+   as a second-judge agreement check. The run resumes after interruptions and stops cleanly when a daily
+   quota is exhausted; `STAGE = "eval_judge"` (CPU-only, no GPU quota) re-runs only the judge and report.
 
 Raw outputs go to the `…-sft` model repo under `eval/`; the summary to
 [`report/results/eval_summary.md`](report/results) and `report/figures/eval_*.png`.
+
+**Results:** full tables in [`report/results/eval_summary.md`](report/results/eval_summary.md); the two judges
+agree closely (Pearson r = 0.97, same preference on 97 % of answer pairs).
+
+![Judge scores](report/figures/eval_judge_scores.png)
+![Held-out perplexity](report/figures/eval_perplexity.png)
 
 ## Demo
 
@@ -264,8 +290,8 @@ every number in the report can be traced back to an exact configuration.
 | 1 | Data curation: Urdu CPT corpus, English replay, mixes, SFT set, eval prompts, statistics | ✅ done |
 | 2 | Continual pre-training (main run + Q1 ablations), loss curves | ✅ done |
 | 3 | Supervised fine-tuning (from CPT and from base), stop-token calibration | ✅ done |
-| 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | ⏳ code ready, Kaggle run pending |
-| 5 | Hugging Face Hub weights, Gradio demo, technical report | — |
+| 4 | Evaluation: perplexity, LLM-as-a-judge, language consistency, ablation analysis | ✅ done |
+| 5 | Hugging Face Hub weights, Gradio demo, technical report | ✅ done |
 
 ## Acknowledgements
 

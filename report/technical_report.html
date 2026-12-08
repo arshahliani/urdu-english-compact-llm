@@ -24,7 +24,7 @@ ChatML conversations with an assistant-only loss. CPT lowers Urdu perplexity fro
 English perplexity is unchanged (15.07 → 14.98). A four-run ablation shows that a larger Urdu share helps Urdu
 with sharply diminishing returns and hurts English only once the replay buffer disappears (+17 % English
 perplexity at 100 % Urdu). Starting SFT from the CPT model instead of the base model lowers the SFT
-validation loss at every step (1.020 vs 1.076) and EVAL_ABSTRACT. We also identify and fix a failure mode
+validation loss at every step (1.020 vs 1.076) and is preferred by a blind Gemini judge on 32 of 46 decided prompts (sign test p = 0.011), most clearly for translation; on 60 bilingual prompts the final model scores 7.5/10 versus 5.5 for Qwen2.5-0.5B-Instruct and answers in the requested language 100 % of the time (Instruct: 83 %). We also identify and fix a failure mode
 specific to LoRA fine-tuning of base models with tied embeddings: the never-trained <code>&lt;|im_end|&gt;</code> embedding
 prevents the model from stopping, which a 1,792-parameter calibration stage repairs (stop accuracy 0 % → 92 %).</p>
 <h2>1 Introduction</h2>
@@ -120,10 +120,10 @@ median rank of <code>&lt;|im_end|&gt;</code> at those positions falls from 41–
 calibration.</p>
 <p><strong>Evaluation protocol.</strong> <em>Perplexity</em> uses a sliding window (1,024 tokens, stride 512) over the first 1 M
 tokens of each held-out set, so every token is scored once with ≥ 512 tokens of context. <em>Generation</em>: all
-models receive the same ChatML prompt with the bilingual system prompt and decode greedily (repetition penalty
+models receive the same ChatML prompt with the bilingual system prompt and decode greedily; because that prompt mentions Urdu, which derails the small Instruct model even on English questions, Qwen2.5-0.5B-Instruct is also run with its own chat template and default system prompt ("own prompt") (repetition penalty
 1.1, ≤ 384 new tokens). <em>Automatic metrics</em>: response-language consistency (script-based language ID of the
 answer vs. the expected language), stop rate and chrF++ against the references. <em>LLM-as-a-judge</em>: Gemini
-(EVAL_JUDGE_MODEL) scores all answers to a prompt together, under anonymous labels in a seeded random order,
+(<code>gemini-3.5-flash-lite</code>; <code>gemini-2.5-flash</code> is retired for new API keys) scores all answers to a prompt together, under anonymous labels in a seeded random order,
 1–10 for helpfulness, correctness, fluency and language consistency; every prompt is judged twice with the
 order reversed, and the two scores are averaged to cancel position bias.</p>
 <h2>4 Results</h2>
@@ -197,9 +197,124 @@ why we chose it for the main run.</p>
 <p>On the same bilingual validation set, the CPT-initialised model starts lower (1.469 vs 1.753) and stays lower
 at every evaluation step, ending at 1.020 vs 1.076 (perplexity 2.77 vs 2.93). The gap narrows during SFT but
 does not close: 81 k conversations do not make up for 60 M tokens of Urdu pre-training.</p>
-<p>EVAL_RESULTS</p>
+<h3>4.3 Evaluation against the baselines</h3>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th style="text-align: right;">Urdu PPL</th>
+<th style="text-align: right;">English PPL</th>
+<th style="text-align: right;">Judge (1–10)</th>
+<th style="text-align: right;">Urdu prompts</th>
+<th style="text-align: right;">English prompts</th>
+<th style="text-align: right;">Right language</th>
+<th style="text-align: right;">Stops</th>
+<th style="text-align: right;">chrF++ transl.</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-0.5B (base)</td>
+<td style="text-align: right;">11.51</td>
+<td style="text-align: right;">13.43</td>
+<td style="text-align: right;">3.5</td>
+<td style="text-align: right;">2.3</td>
+<td style="text-align: right;">4.7</td>
+<td style="text-align: right;">55 %</td>
+<td style="text-align: right;">22 %</td>
+<td style="text-align: right;">4.1</td>
+</tr>
+<tr>
+<td>Qwen2.5-0.5B-Instruct, our prompt</td>
+<td style="text-align: right;">12.18</td>
+<td style="text-align: right;">14.04</td>
+<td style="text-align: right;">4.1</td>
+<td style="text-align: right;">3.6</td>
+<td style="text-align: right;">4.5</td>
+<td style="text-align: right;">72 %</td>
+<td style="text-align: right;">87 %</td>
+<td style="text-align: right;">9.2</td>
+</tr>
+<tr>
+<td>Qwen2.5-0.5B-Instruct, own prompt</td>
+<td style="text-align: right;">(same)</td>
+<td style="text-align: right;">(same)</td>
+<td style="text-align: right;">5.5</td>
+<td style="text-align: right;">3.2</td>
+<td style="text-align: right;">7.8</td>
+<td style="text-align: right;">83 %</td>
+<td style="text-align: right;">73 %</td>
+<td style="text-align: right;">9.9</td>
+</tr>
+<tr>
+<td>CPT only (not a chat model)</td>
+<td style="text-align: right;"><strong>4.76</strong></td>
+<td style="text-align: right;">13.45</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>base → SFT (Q2 baseline)</td>
+<td style="text-align: right;">7.90</td>
+<td style="text-align: right;">14.61</td>
+<td style="text-align: right;">7.2</td>
+<td style="text-align: right;">5.6</td>
+<td style="text-align: right;">8.8</td>
+<td style="text-align: right;"><strong>100 %</strong></td>
+<td style="text-align: right;">98 %</td>
+<td style="text-align: right;">37.8</td>
+</tr>
+<tr>
+<td><strong>CPT → SFT (final)</strong></td>
+<td style="text-align: right;">5.16</td>
+<td style="text-align: right;">14.47</td>
+<td style="text-align: right;"><strong>7.5</strong></td>
+<td style="text-align: right;"><strong>6.0</strong></td>
+<td style="text-align: right;"><strong>9.0</strong></td>
+<td style="text-align: right;"><strong>100 %</strong></td>
+<td style="text-align: right;"><strong>100 %</strong></td>
+<td style="text-align: right;"><strong>46.2</strong></td>
+</tr>
+</tbody>
+</table>
+<p class="cap">Held-out perplexity (sliding window, 1 M tokens per language) and results on the 60
+bilingual prompts. Judge = mean of helpfulness, correctness, fluency and language consistency over both answer
+orders; right language = automatic script-based check.</p>
+
+<p><img alt="Judge scores" src="figures/eval_judge_scores.png" /></p>
+<p class="cap">Figure 4. Judge scores by prompt language and task.</p>
+
+<p><strong>Perplexity.</strong> The sliding-window numbers are lower than the block-level numbers of §4.1 because every token
+now has ≥ 512 tokens of context, but the picture is the same: CPT cuts Urdu perplexity by 59 % (11.51 → 4.76)
+at unchanged English perplexity. SFT costs some language-modelling fit in both models, but the CPT-initialised
+model keeps most of its Urdu advantage (5.16 vs 7.90).</p>
+<p><strong>Baselines.</strong> The base model rambles (it stops in only 22 % of answers) and answers in the wrong language
+almost half the time. Instruct is a strong <em>English</em> assistant when given its own prompt (7.8 on English
+prompts) but a weak <em>Urdu</em> one (3.2): its Urdu answers are mostly not fluent, and its translations score low.
+Under our bilingual prompt, mentioning Urdu derails it into broken Urdu even for English questions (4.5). Both
+of our SFT models beat it in both languages; the final model wins 38 of 57 decided prompts against Instruct
+with its own prompt.</p>
+<p><strong>Q2 — CPT → SFT vs direct SFT.</strong> The CPT-initialised model has a higher judge score (7.5 vs 7.2), is preferred
+on 32 prompts against 14 (14 ties; sign test p = 0.011), and stops and answers in the right language on every
+prompt. The average margin is small (+0.33; bootstrap 95 % CI −0.04 to +0.68) because the gain is concentrated:
+on <strong>translation</strong> CPT → SFT wins 13 prompts and loses none (judge 7.9 vs 7.0, chrF++ 46.2 vs 37.8, both
+directions), and on Urdu summarisation it wins 8 to 2, while QA and English summarisation are a draw.
+Qualitatively, the CPT model gets more Urdu facts right (it names Allama Iqbal as the national poet where the
+baseline says Muhammad Ali Jinnah) but both models still hallucinate details such as book titles.</p>
+<p><strong>Judge reliability.</strong> Scores barely depend on where an answer is placed (mean 5.4–5.7 across the five
+positions), and the 31 judgements that the stronger <code>gemini-3.5-flash</code> made before its free daily quota ran
+out agree closely with <code>gemini-3.5-flash-lite</code> (Pearson r = 0.97 on per-answer scores; same preference on
+97 % of 258 answer pairs).</p>
 <h2>5 Discussion</h2>
-<p>EVAL_DISCUSSION</p>
+<p><strong>Answers to the research questions.</strong> <em>Q1:</em> more Urdu helps Urdu with sharply diminishing returns and costs
+English once replay drops below ~30 %. <em>Q2:</em> yes — CPT before SFT gives a lower Urdu perplexity (5.16 vs 7.90),
+a lower SFT loss, and a judged preference that is significant across prompts and largest where knowledge of
+Urdu matters most (translation, Urdu summaries). Where the task is mainly English or the answer is short QA,
+SFT alone already gets the small model as far as CPT does.</p>
 <p><strong>What worked.</strong> Training the embeddings during CPT (with a low learning rate) and English replay together
 gave a large Urdu gain at no English cost. Enforcing language consistency in the SFT data was enough for the
 models to answer in the user's language without any special decoding.</p>
@@ -209,8 +324,8 @@ in generated samples — the validation loss looked healthy — which argues for
 training, not only loss.</p>
 <p><strong>Limitations.</strong> A 0.5 B model hallucinates names, dates and numbers. Our 60 evaluation prompts are enough to
 see large differences but not small ones; the judge is itself an LLM with its own biases (we use blind,
-order-balanced judging to limit them); and perplexities of models with different tokenizer-level behaviour
-are compared on identical token sequences only because all models share the Qwen2.5 tokenizer. The Urdu
+order-balanced judging, a second judge and position checks to limit them); Instruct with its own prompt was generated
+on CPU in fp32, the other models on T4 GPUs with fp16 autocast. The Urdu
 corpus is dominated by encyclopedic and news text, so conversational and regional Urdu are under-represented.</p>
 <h2>6 Conclusion</h2>
 <p>Within the free Kaggle quota (about 24 GPU-session hours on 2×T4), a 0.5 B base model becomes a usable bilingual assistant: Urdu perplexity

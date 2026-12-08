@@ -25,6 +25,7 @@ LABEL = {"qwen_base": "Qwen2.5-0.5B (base)", "qwen_instruct": "Instruct, our pro
 # fixed colour per model (identity, never rank)
 COLOR = {"qwen_base": "#257de0", "qwen_instruct": "#f47230", "qwen_instruct_native": "#8b6fd6",
          "sft_from_base": "#00b894", "sft_from_cpt": "#f2a600", "cpt_u70": "#ee7fac"}
+PPL_LABEL = {**LABEL, "qwen_instruct": "Qwen2.5-0.5B-Instruct"}   # perplexity does not depend on the prompt
 MODEL_ORDER = ["qwen_base", "qwen_instruct", "qwen_instruct_native", "sft_from_base", "sft_from_cpt"]
 
 
@@ -187,7 +188,7 @@ def figures(summary: dict) -> list[Path]:
             for k, y in enumerate(ys):
                 ax.annotate(f"{y:.2f}", (y, k), xytext=(3, 0), textcoords="offset points", va="center",
                             fontsize=8, color=TEXT)
-            ax.set_yticks(range(len(pm)), [LABEL[m] for m in pm])
+            ax.set_yticks(range(len(pm)), [PPL_LABEL[m] for m in pm])
             ax.invert_yaxis()
             ax.set_title(f"{lang.capitalize()} held-out perplexity", color=TEXT, fontsize=11, fontweight="bold")
             ax.set_xlabel("perplexity (lower is better)", color=NEUTRAL)
@@ -212,7 +213,7 @@ def markdown(summary: dict) -> str:
               "| Model | Urdu PPL | English PPL |", "|---|---:|---:|"]
         for m in ["qwen_base", "qwen_instruct", "cpt_u70", "sft_from_base", "sft_from_cpt"]:
             if m in ppl:
-                L.append(f"| {LABEL[m]} | {ppl[m].get('urdu', float('nan')):.2f} | {ppl[m].get('english', float('nan')):.2f} |")
+                L.append(f"| {PPL_LABEL[m]} | {ppl[m].get('urdu', float('nan')):.2f} | {ppl[m].get('english', float('nan')):.2f} |")
         L.append("")
     gen, judge = summary["generation"], summary.get("judge") or {}
     models = [m for m in MODEL_ORDER if m in gen]
