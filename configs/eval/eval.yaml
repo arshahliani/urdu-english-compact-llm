@@ -1,0 +1,54 @@
+# Stage 4 - evaluation (perplexity, generation, automatic metrics, LLM-as-a-judge).
+_base_: ../base.yaml
+
+run_name: eval
+
+# Models under test. `path` is a Hub id or local dir; `hub_suffix` means
+# <HF_USERNAME>/<repo_prefix>-<suffix> (our own uploads). `chat: false` models
+# get perplexity only... except that the brief asks to compare against the base
+# model as well, so the base model is ALSO prompted (with the same ChatML prompt)
+# to show what SFT adds.
+models:
+  qwen_base:      {path: "${model.base_id}",     generate: true}
+  qwen_instruct:  {path: "${model.instruct_id}", generate: true}
+  # Same model with ITS OWN chat template and default system prompt ("You are Qwen ..."): our bilingual
+  # system prompt mentions Urdu, which tips the 0.5B Instruct model into (broken) Urdu even for English
+  # questions - so it is evaluated both ways for a fair comparison.
+  qwen_instruct_native: {path: "${model.instruct_id}", generate: true, native_template: true, ppl: false}
+  cpt_u70:        {hub_suffix: cpt,              generate: false}   # pre-trained only: perplexity
+  sft_from_base:  {hub_suffix: sft-from-base,    generate: true}    # Q2 baseline
+  sft_from_cpt:   {hub_suffix: sft,              generate: true}    # FINAL MODEL
+
+# The Q1 ablation models are compared with their CPT-time validation / held-out
+# perplexities (report/results/q1_ablation.md); they are not re-evaluated here.
+
+perplexity:
+  datasets:
+    urdu: ${paths.data_dir}/eval/urdu_heldout.jsonl
+    english: ${paths.data_dir}/eval/english_heldout.jsonl
+  max_seq_len: 1024
+  stride: 512            # sliding window: every scored token has >= 512 tokens of context
+  max_tokens: 1000000    # per dataset (first documents of the held-out file)
+  batch_size: 2
+
+generation:
+  prompts: eval_prompts/bilingual_prompts.jsonl   # 60 curated prompts (QA, summarisation, translation)
+  max_new_tokens: 384
+  do_sample: false       # greedy -> deterministic, comparable outputs
+  repetition_penalty: 1.1
+  batch_size: 12
+
+judge:
+  provider: gemini
+  # Tried in order with a one-word probe; the first usable one judges everything (logged + stored per row).
+  # gemini-2.5-flash is retired for new API keys ("no longer available to new users").
+  # gemini-3.5-flash's free daily limit allowed only 31 of 120 judgements; flash-lite has a separate, larger
+  # one. Those 31 gemini-3.5-flash judgements are kept in judge.jsonl as a second-judge agreement check.
+  model: [gemini-3.5-flash-lite, gemini-flash-lite-latest, gemini-3.5-flash, gemini-flash-latest]
+  api_key_env: GEMINI_API_KEY
+  temperature: 0.0
+  criteria: [helpfulness, correctness, fluency, language_consistency]   # 1-10 each
+  orders: 2                 # every prompt judged twice, answer order reversed -> no position bias
+  requests_per_minute: 8    # free-tier friendly
+
+results_dir: ${paths.output_dir}/eval

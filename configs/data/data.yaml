@@ -1,0 +1,144 @@
+# Stage 1 - data curation. One config drives every data script:
+#   python -m urdu_llm.data.build_urdu_corpus  --config configs/data/data.yaml
+#   python -m urdu_llm.data.build_english_replay --config configs/data/data.yaml
+#   python -m urdu_llm.data.build_mixes        --config configs/data/data.yaml
+#   python -m urdu_llm.data.build_sft          --config configs/data/data.yaml
+#   python -m urdu_llm.data.data_report        --config configs/data/data.yaml
+_base_: ../base.yaml
+
+run_name: data
+tokenizer: ${model.base_id}   # token counts are measured with the Qwen2.5 tokenizer
+
+# ---------------------------------------------------------------------------
+# Urdu CPT corpus (sources rebuilt with the Assignment 1 collectors)
+# ---------------------------------------------------------------------------
+urdu:
+  sources:
+    - name: urdu_wikipedia
+      path: raw/wikipedia_ur/20231101.ur/train-00000-of-00001.parquet
+      format: parquet
+      field: text
+      genre: encyclopedia
+      url: https://huggingface.co/datasets/wikimedia/wikipedia (official Wikimedia dump, 2023-11-01)
+      licence: CC BY-SA 4.0 / GFDL
+      own_collection: false
+    - name: express_news
+      path: raw/express_urdu.jsonl
+      format: jsonl
+      field: title,text
+      genre: news
+      url: https://www.express.pk (sitemap crawl, robots.txt respected, 1 request/s)
+      licence: (c) Express News; collected for non-commercial academic research; raw text is NOT redistributed
+      own_collection: true
+      evidence: raw/express_urdu.evidence.csv
+    - name: cc100_urdu
+      path: raw/cc100_ur.txt
+      format: txt-blank
+      genre: web (mixed)
+      url: https://data.statmt.org/cc-100/
+      licence: Common Crawl terms of use; CC-100 preparation released without IP claims
+      own_collection: false
+      evidence: raw/cc100_ur.evidence.json
+    - name: ufal_urdu
+      path: raw/ufal_ur.txt
+      format: txt-lines
+      group_size: 30
+      detokenize: true           # corpus is pre-tokenised (space before punctuation)
+      genre: news / religion / blogs (sentences)
+      url: https://lindat.mff.cuni.cz (Urdu Monolingual Corpus, UFAL)
+      licence: see LINDAT record (research use)
+      own_collection: false
+      evidence: raw/ufal_ur.evidence.json
+
+  cleaning:
+    min_urdu_line_ratio: 0.5     # A1 line filter: share of Arabic-script letters per line
+    boilerplate_min_docs: 5      # a line repeated in >= 5 documents is boilerplate (A1)
+    quality:                     # textclean.QualityConfig
+      min_words: 50
+      max_words: 100000
+      min_mean_word_len: 2.0
+      max_mean_word_len: 10.0
+      max_symbol_ratio: 0.10
+      max_dup_line_frac: 0.30
+      max_top_trigram_frac: 0.20
+    minhash: {num_perm: 128, bands: 16, ngram: 5, threshold: 0.8}
+
+  # Hash-based split of the deduplicated documents (order independent):
+  split: {heldout_per_mille: 10, val_per_mille: 5}   # 1 % PPL held-out, 0.5 % CPT validation
+
+  # Share of each source inside the Urdu part of every CPT mix (re-normalised
+  # if a source runs out). Keeps one source (e.g. web) from dominating.
+  # UFAL is shuffled sentences (no discourse) -> lowest weight.
+  source_weights: {urdu_wikipedia: 0.30, express_news: 0.15, cc100_urdu: 0.45, ufal_urdu: 0.10}
+
+# ---------------------------------------------------------------------------
+# English replay buffer (prevents catastrophic forgetting)
+# ---------------------------------------------------------------------------
+english:
+  sources:
+    - name: fineweb_edu
+      hf_id: HuggingFaceFW/fineweb-edu
+      hf_config: sample-10BT
+      field: text
+      share: 0.7
+      genre: educational web
+      licence: ODC-By 1.0
+    - name: english_wikipedia
+      hf_id: wikimedia/wikipedia
+      hf_config: 20231101.en
+      field: text
+      share: 0.3
+      genre: encyclopedia
+      licence: CC BY-SA 4.0 / GFDL
+  train_tokens: 20000000     # >= the largest English need (main run: 30 % of 60 M = 18 M)
+  val_tokens: 300000
+  heldout_tokens: 1000000
+  docs_per_group: 250       # max documents taken from one random parquet row group (diversity)
+  min_words: 50
+  minhash: {num_perm: 128, bands: 16, ngram: 5, threshold: 0.8}
+
+# ---------------------------------------------------------------------------
+# CPT mixes (token-level). Ablation mixes are NESTED: they take prefixes of
+# the same shuffled per-source pools, so u50 < u70 < u90 < u100 differ only
+# in how much Urdu vs English they contain.
+# ---------------------------------------------------------------------------
+mixes:
+  u70_main: {urdu_ratio: 0.70, tokens: 60000000}   # main run (cpt_u70)
+  u50:      {urdu_ratio: 0.50, tokens: 20000000}   # Q1 ablations (cpt_abl_*)
+  u70:      {urdu_ratio: 0.70, tokens: 20000000}
+  u90:      {urdu_ratio: 0.90, tokens: 20000000}
+  u100:     {urdu_ratio: 1.00, tokens: 20000000}
+
+# ---------------------------------------------------------------------------
+# Bilingual SFT data (ChatML)
+# ---------------------------------------------------------------------------
+sft:
+  max_tokens: 1024             # whole conversation incl. template, Qwen tokens
+  val_fraction: 0.02
+  sources:
+    urdu_instruct:
+      hf_id: large-traversaal/urdu-instruct
+      licence: CC BY-SA 4.0
+      # per-category caps (category sizes: translation 10k, reasoning 9.6k, ethics 9k,
+      # qa 8.2k, generation 5.9k, classification 4.7k, sentiment 4.3k)
+      category_caps: {generation: 5000, qa: 6000, reasoning: 4000, translation: 5000,
+                      ethics: 1500, classification: 1500, sentiment: 1000}
+    aya_urdu:
+      hf_id: CohereLabs/aya_dataset
+      language: Urdu
+      licence: Apache-2.0
+      cap: null                # all (~650 human-written examples)
+    ursum:
+      hf_id: mahwizzzz/ursum
+      licence: MIT
+      cap: 3000
+      max_article_words: 200     # Urdu is ~3 Qwen tokens/word: keeps prompt+summary < 1024 tokens
+    smoltalk:
+      hf_id: HuggingFaceTB/smoltalk
+      licence: Apache-2.0
+      subset_caps: {smol-magpie-ultra: 8000, everyday-conversations: 2260,
+                    smol-summarize: 2500, smol-rewrite: 1500}
+      # use every row of each sampled row group (tiny subset; magpie: only ~14 % of rows fit 1024 tokens)
+      take_all_rows: [everyday-conversations, smol-magpie-ultra]
+
+eval_prompts: eval_prompts/bilingual_prompts.jsonl

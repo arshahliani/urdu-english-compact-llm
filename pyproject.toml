@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "urdu-llm"
+version = "0.1.0"
+description = "Bilingual Urdu-English compact LLM: continual pre-training + SFT of Qwen2.5-0.5B"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+# Runtime dependencies live in requirements*.txt so Kaggle's pre-installed
+# torch / CUDA stack is not replaced. Install with:
+#   pip install -r requirements.txt && pip install -e . --no-deps
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,210 @@
+{
+ "perplexity": {
+  "cpt_u70": {
+   "urdu": 4.764467186194951,
+   "english": 13.45030644172599
+  },
+  "qwen_base": {
+   "urdu": 11.512207847168522,
+   "english": 13.433102816224975
+  },
+  "qwen_instruct": {
+   "urdu": 12.180185707142329,
+   "english": 14.036469921426448
+  },
+  "sft_from_base": {
+   "urdu": 7.903846240384259,
+   "english": 14.60627465841166
+  },
+  "sft_from_cpt": {
+   "urdu": 5.164214713540471,
+   "english": 14.465204421922438
+  }
+ },
+ "generation": {
+  "qwen_base": {
+   "language_consistency": 0.55,
+   "stop_rate": 0.21666666666666667,
+   "mean_new_tokens": 323.21666666666664,
+   "chrf_qa": 8.697283307130414,
+   "chrf_summarization": 18.603325788106282,
+   "chrf_translation": 4.092478213411569,
+   "language_consistency_ur": 0.5333333333333333,
+   "language_consistency_en": 0.5666666666666667
+  },
+  "qwen_instruct": {
+   "language_consistency": 0.7166666666666667,
+   "stop_rate": 0.8666666666666667,
+   "mean_new_tokens": 118.0,
+   "chrf_qa": 11.615127492140005,
+   "chrf_summarization": 32.03128788617928,
+   "chrf_translation": 9.201322273584868,
+   "language_consistency_ur": 0.9666666666666667,
+   "language_consistency_en": 0.4666666666666667
+  },
+  "qwen_instruct_native": {
+   "language_consistency": 0.8333333333333334,
+   "stop_rate": 0.7333333333333333,
+   "mean_new_tokens": 187.63333333333333,
+   "chrf_qa": 23.333946435707738,
+   "chrf_summarization": 37.031498047416754,
+   "chrf_translation": 9.944959545590773,
+   "language_consistency_ur": 0.7,
+   "language_consistency_en": 0.9666666666666667
+  },
+  "sft_from_base": {
+   "language_consistency": 1.0,
+   "stop_rate": 0.9833333333333333,
+   "mean_new_tokens": 74.46666666666667,
+   "chrf_qa": 34.685570401895134,
+   "chrf_summarization": 36.91046625670124,
+   "chrf_translation": 37.80957868048548,
+   "language_consistency_ur": 1.0,
+   "language_consistency_en": 1.0
+  },
+  "sft_from_cpt": {
+   "language_consistency": 1.0,
+   "stop_rate": 1.0,
+   "mean_new_tokens": 68.51666666666667,
+   "chrf_qa": 32.743116618967925,
+   "chrf_summarization": 34.22432197699145,
+   "chrf_translation": 46.17012260720114,
+   "language_consistency_ur": 1.0,
+   "language_consistency_en": 1.0
+  }
+ },
+ "judge": {
+  "qwen_instruct": {
+   "overall": 4.077083333333333,
+   "overall_ur": 3.6333333333333333,
+   "overall_qa": 2.59375,
+   "helpfulness": 2.7,
+   "correctness": 3.1333333333333333,
+   "fluency": 3.941666666666667,
+   "language_consistency": 6.533333333333333,
+   "overall_en": 4.520833333333333,
+   "overall_summarization": 6.7625,
+   "overall_translation": 2.875
+  },
+  "qwen_base": {
+   "overall": 3.46875,
+   "overall_ur": 2.275,
+   "overall_qa": 3.425,
+   "helpfulness": 2.466666666666667,
+   "correctness": 2.7666666666666666,
+   "fluency": 2.816666666666667,
+   "language_consistency": 5.825,
+   "overall_en": 4.6625,
+   "overall_summarization": 5.16875,
+   "overall_translation": 1.8125
+  },
+  "qwen_instruct_native": {
+   "overall": 5.51875,
+   "overall_ur": 3.216666666666667,
+   "overall_qa": 5.71875,
+   "helpfulness": 4.158333333333333,
+   "correctness": 4.475,
+   "fluency": 5.65,
+   "language_consistency": 7.791666666666667,
+   "overall_en": 7.820833333333334,
+   "overall_summarization": 7.475,
+   "overall_translation": 3.3625
+  },
+  "sft_from_base": {
+   "overall": 7.172916666666667,
+   "overall_ur": 5.579166666666667,
+   "overall_qa": 7.35625,
+   "helpfulness": 5.891666666666667,
+   "correctness": 5.8,
+   "fluency": 7.25,
+   "language_consistency": 9.75,
+   "overall_en": 8.766666666666667,
+   "overall_summarization": 7.15625,
+   "overall_translation": 7.00625
+  },
+  "sft_from_cpt": {
+   "overall": 7.5,
+   "overall_ur": 6.0,
+   "overall_qa": 7.35,
+   "helpfulness": 6.233333333333333,
+   "correctness": 6.175,
+   "fluency": 7.75,
+   "language_consistency": 9.841666666666667,
+   "overall_en": 9.0,
+   "overall_summarization": 7.24375,
+   "overall_translation": 7.90625
+  }
+ },
+ "pairwise": {
+  "qwen_base vs qwen_instruct": {
+   "wins": 15,
+   "losses": 40,
+   "ties": 5,
+   "win_rate": 0.2916666666666667
+  },
+  "qwen_base vs qwen_instruct_native": {
+   "wins": 11,
+   "losses": 42,
+   "ties": 7,
+   "win_rate": 0.24166666666666667
+  },
+  "qwen_base vs sft_from_base": {
+   "wins": 2,
+   "losses": 55,
+   "ties": 3,
+   "win_rate": 0.058333333333333334
+  },
+  "qwen_base vs sft_from_cpt": {
+   "wins": 4,
+   "losses": 53,
+   "ties": 3,
+   "win_rate": 0.09166666666666666
+  },
+  "qwen_instruct vs qwen_instruct_native": {
+   "wins": 27,
+   "losses": 25,
+   "ties": 8,
+   "win_rate": 0.5166666666666667
+  },
+  "qwen_instruct vs sft_from_base": {
+   "wins": 13,
+   "losses": 46,
+   "ties": 1,
+   "win_rate": 0.225
+  },
+  "qwen_instruct vs sft_from_cpt": {
+   "wins": 13,
+   "losses": 47,
+   "ties": 0,
+   "win_rate": 0.21666666666666667
+  },
+  "qwen_instruct_native vs sft_from_base": {
+   "wins": 18,
+   "losses": 38,
+   "ties": 4,
+   "win_rate": 0.3333333333333333
+  },
+  "qwen_instruct_native vs sft_from_cpt": {
+   "wins": 19,
+   "losses": 38,
+   "ties": 3,
+   "win_rate": 0.3416666666666667
+  },
+  "sft_from_base vs sft_from_cpt": {
+   "wins": 14,
+   "losses": 32,
+   "ties": 14,
+   "win_rate": 0.35
+  }
+ },
+ "judge_agreement": {
+  "gemini-3.5-flash": {
+   "shared_judgements": 31,
+   "pearson_r": 0.9679749833242061,
+   "pair_order_agreement": 0.9689922480620154,
+   "compared_pairs": 258
+  }
+ },
+ "judge_model": "gemini-3.5-flash-lite",
+ "n_judged_prompts": 60
+}

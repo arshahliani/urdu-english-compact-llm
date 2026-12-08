@@ -1,0 +1,30 @@
+# Shared settings inherited by every experiment config (via `_base_`).
+# Any key can be overridden on the command line:  key.subkey=value
+
+project:
+  name: urdu-english-compact-llm
+  seed: 42
+
+model:
+  base_id: Qwen/Qwen2.5-0.5B              # untouched base model (starting point)
+  instruct_id: Qwen/Qwen2.5-0.5B-Instruct # official instruction-tuned baseline
+  max_seq_len: 1024
+  # Kaggle T4 has no bfloat16 -> fp16 there; bf16 on Ampere+. "auto" picks.
+  precision: auto
+  attn_implementation: sdpa
+
+paths:
+  # Relative to the repo root unless absolute. Env vars URDU_LLM_DATA_DIR /
+  # URDU_LLM_OUTPUT_DIR override these (on Kaggle they default to /kaggle/working).
+  data_dir: data
+  output_dir: outputs
+
+hub:
+  # Set HF_USERNAME in the environment / Kaggle secrets; never commit tokens.
+  username: null
+  repo_prefix: urdu-english-qwen2.5-0.5b
+  private: false
+
+logging:
+  report_to: tensorboard
+  logging_steps: 10

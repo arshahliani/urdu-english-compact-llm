@@ -1,0 +1,27 @@
+{
+ "run_name": "sft_from_base",
+ "source_model": "arehmanshahliani/urdu-english-qwen2.5-0.5b-sft-from-base",
+ "steps": 200,
+ "lr": 0.0001,
+ "trained_rows": [
+  "<|im_start|>",
+  "<|im_end|>"
+ ],
+ "train_minutes": 9.2,
+ "before": {
+  "stop_accuracy": 0.0,
+  "positions": 312,
+  "median_rank_of_im_end": 46
+ },
+ "after": {
+  "stop_accuracy": 0.9230769230769231,
+  "positions": 312,
+  "median_rank_of_im_end": 0
+ },
+ "special_row_change_norm": [
+  0.06411117315292358,
+  0.08982322365045547
+ ],
+ "sample_stop_rate": 1.0,
+ "sample_language_consistency": 1.0
+}

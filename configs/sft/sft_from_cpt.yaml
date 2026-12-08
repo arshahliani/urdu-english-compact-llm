@@ -1,0 +1,50 @@
+# FINAL MODEL: SFT on top of the merged CPT checkpoint (CPT -> SFT).
+# Research question 2 compares this run with sft_from_base.yaml, which is
+# identical except for the starting weights.
+_base_: ../base.yaml
+
+run_name: sft_from_cpt
+
+init:
+  # Merged CPT model (base + CPT LoRA folded in), produced by Stage 2.
+  # If it is not on this machine (e.g. a fresh Kaggle session) the copy on the Hub
+  # (<HF_USERNAME>/<repo_prefix>-<hub_suffix>) is used instead.
+  model_path: ${paths.output_dir}/cpt_u70/merged
+  hub_suffix: cpt
+
+data:
+  dataset: sft_bilingual          # data/sft/{train,val}.jsonl, built in Stage 1
+  chat_template: chatml           # <|im_start|>role\n...<|im_end|>  (urdu_llm.chat)
+  assistant_only_loss: true       # loss only on assistant tokens (incl. <|im_end|>), not on prompts
+  packing: false                  # no cross-conversation attention on T4 (no flash-attention)
+  length_grouped: true            # batch conversations of similar length -> little padding
+
+train:
+  method: lora
+  num_epochs: 2
+  per_device_batch_size: 2        # conversations per GPU (<= 1,024 tokens each)
+  global_batch: 32                # conversations per optimizer step; grad_accum is derived
+  per_device_eval_batch_size: 4
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  gradient_checkpointing: true
+  eval_steps: 250
+  save_steps: 500
+  save_total_limit: 2
+  sample_prompts: 12              # greedy answers to eval prompts after training (sanity check)
+
+lora:
+  r: 64
+  alpha: 128
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  train_embeddings: false
+
+merge: true
+hub_push:
+  adapter: true                   # <user>/<repo_prefix>-sft-adapters/<run_name>/
+  merged: true
+  merged_suffix: sft              # final model: <user>/<repo_prefix>-sft

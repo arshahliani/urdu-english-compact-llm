@@ -1,0 +1,42 @@
+# Runtime dependencies (Kaggle GPU notebooks + local data preparation).
+# torch is NOT listed: Kaggle ships a CUDA build; installing another breaks it.
+# Locally (CPU-only data work) install torch separately if you need it.
+#
+# Lower bounds are the minimum APIs the code uses. The exact versions of every
+# training / evaluation run are recorded in outputs/<run>/environment.json and
+# frozen into requirements-lock.txt after the first Kaggle run (Stage 2).
+
+# --- configuration & utilities ---
+pyyaml>=6.0
+numpy>=1.26
+pandas>=2.1
+tqdm>=4.66
+regex>=2023.12.25
+
+# --- Stage 1: data collection / cleaning / dedup ---
+requests>=2.31
+beautifulsoup4>=4.12
+datasketch>=1.6          # MinHash-LSH near-duplicate removal
+zstandard>=0.22          # FineWeb / CC shards
+
+# --- Hugging Face stack (Stages 2-4) ---
+transformers>=4.56      # from_pretrained(dtype=...)
+datasets>=3.0
+accelerate>=1.0
+peft>=0.13
+trl>=1.0                 # SFTConfig(assistant_only_loss=...)
+huggingface_hub>=0.26
+safetensors>=0.4
+bitsandbytes>=0.44 ; platform_system == "Linux"   # QLoRA / 8-bit optimizers (GPU only)
+
+# --- Stage 4: evaluation ---
+google-genai>=1.0        # Gemini API for LLM-as-a-judge
+sacrebleu>=2.4           # chrF for the translation prompts
+matplotlib>=3.8
+tensorboard>=2.15
+
+# --- demo ---
+gradio>=5.0              # demo (tested with 6.x)
+
+# --- development ---
+pytest>=8.0
