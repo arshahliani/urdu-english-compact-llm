@@ -15,6 +15,7 @@ from threading import Thread
 
 from ..chat import DEFAULT_SYSTEM_PROMPT, apply_template_to_tokenizer
 from .examples import EXAMPLES
+from .export import save_transcript
 from .header import header_markdown
 from .style import style_tag
 
@@ -77,9 +78,13 @@ def build_ui(chat: Chat, compare: Chat | None = None):
             system = gr.Textbox(DEFAULT_SYSTEM_PROMPT, label="System prompt", lines=2, render=False)
             max_new = gr.Slider(32, 768, 384, step=32, label="Max new tokens", render=False)
             temp = gr.Slider(0.0, 1.2, 0.0, step=0.1, label="Temperature (0 = greedy)", render=False)
+            chatbot = gr.Chatbot(height=460)
             gr.ChatInterface(respond, examples=[[e] for e in EXAMPLES],
                              additional_inputs=[system, max_new, temp], cache_examples=False,
-                             chatbot=gr.Chatbot(height=460))
+                             chatbot=chatbot)
+            save = gr.Button("Download chat")
+            file = gr.File(label="Transcript")
+            save.click(save_transcript, chatbot, file)
         if compare is not None:
             with gr.Tab("Compare with base → SFT (Q2)"):
                 q = gr.Textbox(label="Prompt", placeholder=EXAMPLES[0])
