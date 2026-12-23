@@ -23,4 +23,4 @@ LAYOUT_CSS = """
 
 
 def style_tag() -> str:
-    return f"<style>{DIRECTION_CSS}{FONT_CSS}</style>"
+    return f"<style>{DIRECTION_CSS}{FONT_CSS}{LAYOUT_CSS}</style>"
