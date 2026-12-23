@@ -14,6 +14,7 @@ import os
 from threading import Thread
 
 from ..chat import DEFAULT_SYSTEM_PROMPT, apply_template_to_tokenizer
+from .style import style_tag
 
 DEFAULT_MODEL = os.environ.get("URDU_LLM_MODEL", "arehmanshahliani/urdu-english-qwen2.5-0.5b-sft")
 STOP = ["<|im_end|>", "<|im_start|>", "<|endoftext|>"]
@@ -77,6 +78,7 @@ def build_ui(chat: Chat, compare: Chat | None = None):
         yield from chat.stream(history_to_messages(history, message, system), int(max_new_tokens), float(temperature))
 
     with gr.Blocks(title="Urdu–English compact assistant") as demo:
+        gr.HTML(style_tag())
         gr.Markdown(f"## اردو–English assistant (Qwen2.5-0.5B → CPT → SFT)\nModel: `{chat.model_id}` · "
                     "Ask in Urdu for an Urdu answer, in English for an English answer. A 0.5 B model: expect mistakes.")
         with gr.Tab("Chat"):
