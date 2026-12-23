@@ -229,6 +229,11 @@ python -m urdu_llm.demo.app --share         # temporary public gradio.live link
 
 Streaming chat with example prompts in both languages, an editable system prompt, greedy or sampled decoding.
 
+### Demo features
+- Urdu shows right-to-left and English left-to-right, message by message.
+- **Download chat** saves the conversation as a Markdown file.
+- Run the demo tests with `pytest tests/test_export.py tests/test_history.py`.
+
 ## Repository layout
 
 ```
