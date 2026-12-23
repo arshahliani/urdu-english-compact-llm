@@ -14,20 +14,12 @@ import os
 from threading import Thread
 
 from ..chat import DEFAULT_SYSTEM_PROMPT, apply_template_to_tokenizer
+from .examples import EXAMPLES
 from .header import header_markdown
 from .style import style_tag
 
 DEFAULT_MODEL = os.environ.get("URDU_LLM_MODEL", "arehmanshahliani/urdu-english-qwen2.5-0.5b-sft")
 STOP = ["<|im_end|>", "<|im_start|>", "<|endoftext|>"]
-EXAMPLES = [
-    "پاکستان کا قومی شاعر کون ہے؟",
-    "مندرجہ ذیل جملے کا انگریزی میں ترجمہ کریں: آج موسم بہت خوشگوار ہے۔",
-    "صحت مند رہنے کے تین طریقے بتائیں۔",
-    "What is the capital of Pakistan?",
-    "Translate into Urdu: Education is the key to progress.",
-    "Explain photosynthesis in two sentences.",
-]
-
 
 class Chat:
     def __init__(self, model_id: str, device: str | None = None):
