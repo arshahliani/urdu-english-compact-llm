@@ -14,6 +14,7 @@ import os
 from threading import Thread
 
 from ..chat import DEFAULT_SYSTEM_PROMPT, apply_template_to_tokenizer
+from .header import header_markdown
 from .style import style_tag
 
 DEFAULT_MODEL = os.environ.get("URDU_LLM_MODEL", "arehmanshahliani/urdu-english-qwen2.5-0.5b-sft")
@@ -79,8 +80,7 @@ def build_ui(chat: Chat, compare: Chat | None = None):
 
     with gr.Blocks(title="Urdu–English compact assistant") as demo:
         gr.HTML(style_tag())
-        gr.Markdown(f"## اردو–English assistant (Qwen2.5-0.5B → CPT → SFT)\nModel: `{chat.model_id}` · "
-                    "Ask in Urdu for an Urdu answer, in English for an English answer. A 0.5 B model: expect mistakes.")
+        gr.Markdown(header_markdown(chat.model_id))
         with gr.Tab("Chat"):
             system = gr.Textbox(DEFAULT_SYSTEM_PROMPT, label="System prompt", lines=2, render=False)
             max_new = gr.Slider(32, 768, 384, step=32, label="Max new tokens", render=False)
